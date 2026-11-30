@@ -1,0 +1,314 @@
+import { Theme } from "common.slint";
+import "../../assets/brand/fonts/Baloo2-Bold.ttf";
+import "../../assets/fonts/BeVietnamPro-Regular.ttf";
+
+export component PresenterWindow inherits Window {
+    title: @tr("TorSlides — Trình chiếu");
+    preferred-width: 1280px;
+    preferred-height: 720px;
+    min-width: 640px;
+    min-height: 360px;
+    background: Theme.canvas;
+    default-font-family: Theme.font-body;
+
+    in property <image> cur-img;
+    in property <image> next-img;
+    in property <bool> has-next: false;
+    in property <string> slide-label: "1 / 1";
+    in property <string> elapsed: "00:00";
+    in property <string> clock: "00:00";
+    in property <string> notes: "";
+    in property <float> cur-aspect: 1.7778;
+
+    callback next();
+    callback prev();
+    callback first();
+    callback last();
+    callback close-request();
+    callback reset-timer();
+
+    FocusScope {
+        width: 100%;
+        height: 100%;
+        init => { self.focus(); }
+
+        key-pressed(e) => {
+            if (e.text == Key.RightArrow || e.text == Key.PageDown || e.text == " "
+                    || e.text == Key.DownArrow || e.text == "\u{D}" || e.text == "\u{A}") {
+                next();   // như PowerPoint: Enter / ↓ cũng là trang kế
+                accept
+            } else if (e.text == Key.LeftArrow || e.text == Key.PageUp || e.text == Key.UpArrow) {
+                prev();
+                accept
+            } else if (e.text == Key.Home) {
+                first();
+                accept
+            } else if (e.text == Key.End) {
+                last();
+                accept
+            } else if (e.text == Key.Escape) {
+                close-request();
+                accept
+            } else {
+                reject
+            }
+        }
+
+        VerticalLayout {
+            spacing: 0px;
+
+            // Thanh tren cao 56px
+            Rectangle {
+                height: 56px;
+                background: Theme.canvas;
+
+                Text {
+                    text: @tr("TRÌNH CHIẾU");
+                    color: Theme.c-txt;
+                    font-size: 12px;
+                    font-weight: 700;
+                    font-family: Theme.font-disp;
+                    x: 16px;
+                    y: (parent.height - self.height) / 2;
+                }
+
+                Text {
+                    text: root.slide-label;
+                    color: Theme.fg;
+                    font-size: 22px;
+                    font-weight: 700;
+                    font-family: Theme.font-mono;
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                }
+
+                close-btn := Rectangle {
+                    width: 82px;
+                    height: 32px;
+                    border-radius: Theme.r-sm;
+                    background: Theme.bg;
+                    border-width: 1px;
+                    border-color: Theme.line;
+                    x: parent.width - 16px - 82px;
+                    y: 12px;
+                    TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { close-request(); }
+                    }
+                    HorizontalLayout {
+                        padding-left: 8px;
+                        padding-right: 8px;
+                        spacing: 5px;
+                        alignment: center;
+                        Rectangle {   // icon cố định 16px nằm giữa chiều cao nút (trong layout Image tự dính mép trên)
+                            width: 16px;
+                            Image {
+                                source: @image-url("../../assets/brand/icons/x.svg");
+                                colorize: Theme.fg;
+                                width: 16px;
+                                height: 16px;
+                                y: (parent.height - self.height) / 2;
+                            }
+                        }
+                        Text {
+                            text: @tr("Đóng");
+                            color: Theme.fg;
+                            font-size: 13px;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
+
+                clock-txt := Text {
+                    text: root.clock;
+                    color: Theme.muted;
+                    font-size: 13px;
+                    font-family: Theme.font-mono;
+                    x: close-btn.x - 12px - self.width;
+                    y: (parent.height - self.height) / 2;
+                }
+
+                reset-btn := Rectangle {
+                    width: 82px;
+                    height: 32px;
+                    border-radius: Theme.r-sm;
+                    background: Theme.bg;
+                    border-width: 1px;
+                    border-color: Theme.line;
+                    x: clock-txt.x - 12px - 82px;
+                    y: 12px;
+                    TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { reset-timer(); }
+                    }
+                    HorizontalLayout {
+                        padding-left: 8px;
+                        padding-right: 8px;
+                        spacing: 5px;
+                        alignment: center;
+                        Rectangle {   // icon cố định 16px nằm giữa chiều cao nút (trong layout Image tự dính mép trên)
+                            width: 16px;
+                            Image {
+                                source: @image-url("../../assets/brand/icons/timer.svg");
+                                colorize: Theme.fg;
+                                width: 16px;
+                                height: 16px;
+                                y: (parent.height - self.height) / 2;
+                            }
+                        }
+                        Text {
+                            text: @tr("Đặt lại");
+                            color: Theme.fg;
+                            font-size: 13px;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
+
+                Rectangle {
+                    width: 100px;
+                    height: 44px;
+                    x: reset-btn.x - 12px - 100px;
+                    y: 6px;
+                    Text {
+                        text: @tr("THỜI GIAN");
+                        color: Theme.micro;
+                        font-size: Theme.micro-size;
+                        font-weight: 600;
+                        font-family: Theme.font-mono;
+                        letter-spacing: Theme.micro-track;
+                        x: 0px;
+                        y: 2px;
+                    }
+                    Text {
+                        text: root.elapsed;
+                        color: Theme.fg;
+                        font-size: 22px;
+                        font-weight: 700;
+                        font-family: Theme.font-mono;
+                        x: 0px;
+                        y: 14px;
+                    }
+                }
+            }
+
+            // Than: 2 cot
+            HorizontalLayout {
+                vertical-stretch: 1;
+                padding: 16px;
+                spacing: 16px;
+
+                // Cot trai: CURRENT
+                VerticalLayout {
+                    horizontal-stretch: 3;
+                    preferred-width: 0px; // chia cột theo tỉ lệ 3:2 cố định, không theo kích thước ảnh/chữ (trang cuối không nhảy bố cục)
+                    spacing: 8px;
+
+                    Text {
+                        text: @tr("TRANG HIỆN TẠI");
+                        color: Theme.micro;
+                        font-size: Theme.micro-size;
+                        font-weight: 600;
+                        font-family: Theme.font-mono;
+                        letter-spacing: Theme.micro-track;
+                    }
+
+                    Rectangle {
+                        horizontal-stretch: 1;
+                        vertical-stretch: 1;
+                        border-radius: Theme.r-sm;
+                        border-width: 1px;
+                        border-color: Theme.line;
+                        Image {
+                            source: root.cur-img;
+                            image-fit: contain;
+                            width: 100%;
+                            height: 100%;
+                        }
+                    }
+                }
+
+                // Cot phai: NEXT + NOTES
+                VerticalLayout {
+                    horizontal-stretch: 2;
+                    preferred-width: 0px; // chia cột theo tỉ lệ 3:2 cố định, không theo kích thước ảnh/chữ (trang cuối không nhảy bố cục)
+                    spacing: 8px;
+
+                    Text {
+                        text: @tr("TRANG KẾ TIẾP");
+                        color: Theme.micro;
+                        font-size: Theme.micro-size;
+                        font-weight: 600;
+                        font-family: Theme.font-mono;
+                        letter-spacing: Theme.micro-track;
+                    }
+
+                    Rectangle {
+                        horizontal-stretch: 1;
+                        vertical-stretch: 2;
+                        preferred-height: 0px; // tỉ lệ dọc 2:1 cố định, không theo ảnh (trang cuối ảnh trống không đẩy ô Ghi chú)
+                        min-height: 80px;
+                        background: Theme.canvas;
+                        border-radius: Theme.r-sm;
+                        border-width: 1px;
+                        border-color: Theme.line;
+                        Image {
+                            source: root.next-img;
+                            image-fit: contain;
+                            width: 100%;
+                            height: 100%;
+                        }
+                        if (!root.has-next) : Text {
+                            text: @tr("Hết trang trình chiếu");
+                            color: Theme.muted;
+                            font-size: 16px;
+                            font-family: Theme.font-body;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                            width: 100%;
+                            height: 100%;
+                        }
+                    }
+
+                    Text {
+                        text: @tr("GHI CHÚ");
+                        color: Theme.micro;
+                        font-size: Theme.micro-size;
+                        font-weight: 600;
+                        font-family: Theme.font-mono;
+                        letter-spacing: Theme.micro-track;
+                    }
+
+                    Rectangle {
+                        horizontal-stretch: 1;
+                        vertical-stretch: 1;
+                        preferred-height: 0px;
+                        min-height: 60px;
+                        background: Theme.canvas;
+                        border-radius: Theme.r-sm;
+                        border-width: 1px;
+                        border-color: Theme.line;
+                        clip: true;
+
+                        Flickable {
+                            width: 100%;
+                            height: 100%;
+                            Text {
+                                text: root.notes == "" ? @tr("Không có ghi chú cho trang này") : root.notes;
+                                wrap: word-wrap;
+                                color: root.notes == "" ? Theme.muted : Theme.fg;
+                                font-size: 18px;
+                                font-family: Theme.font-body;
+                                x: 12px;
+                                y: 10px;
+                                width: parent.width - 24px;
+                                vertical-alignment: top;
+                                horizontal-alignment: left;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

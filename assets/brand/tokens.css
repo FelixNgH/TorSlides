@@ -1,0 +1,64 @@
+/* KHUÔN NHẬN DIỆN B&B — owner chốt 13/10/2026 (bản 3: Kẹo dẻo · Tươi · Baloo 2 + Be Vietnam Pro · mặc định SÁNG, owner đồng ý 13/10)
+ * SINH TỰ ĐỘNG từ trang chọn (khuon-nhan-dien_v3_than_thien.html). ⛔ Không sửa tay — sửa nguồn rồi sinh lại.
+ * Dùng: <html data-bb-mode="hc|light|dark" data-bb-app="maketo|pdfw|c2d|c3d|tor">. Không đặt data-bb-mode = Sáng (mặc định); Tương phản cao là lựa chọn trong cài đặt.
+ * Luật đi kèm: projects/Maketo/KHUON_NHAN_DIEN.md
+ */
+:root{
+  --bb-font-disp:"Baloo 2","Be Vietnam Pro",system-ui,sans-serif;
+  --bb-font-body:"Be Vietnam Pro",system-ui,"Segoe UI",sans-serif;
+  --bb-font-mono:"Cascadia Mono",Consolas,ui-monospace,monospace;
+  --bb-r:20px; --bb-r-sm:14px; --bb-r-pill:999px;
+  --bb-hc-attn:#F38518;
+  --bb-app-maketo:#7C5CFA;
+  --bb-app-pdfw:#E5484D;
+  --bb-app-c2d:#0EA5B7;
+  --bb-app-c3d:#F2A007;
+  --bb-app-tor:#1F5FAF;
+}
+:root,:root[data-bb-mode="light"]{
+  --bb-bg:#FFFFFF;
+  --bb-panel:#F4F6FA;
+  --bb-fg:#1B2433;
+  --bb-muted:#667085;
+  --bb-line:#E3E7EF;
+  --bb-canvas:#FBFCFE;
+  --bb-hover:#EEF1F6;
+  --bb-shadow:0 8px 22px -6px color-mix(in srgb,var(--bb-c) 35%,transparent);
+}
+:root[data-bb-app="maketo"],:root[data-bb-mode="light"][data-bb-app="maketo"]{--bb-c:#7C5CFA;--bb-c-btn:#5c44b9;--bb-c-on:#FFFFFF;--bb-c-txt:#5c44b9;--bb-c-tint:#eeeafe;--bb-c-ring:#5c44b9}
+:root[data-bb-app="pdfw"],:root[data-bb-mode="light"][data-bb-app="pdfw"]{--bb-c:#E5484D;--bb-c-btn:#a93539;--bb-c-on:#FFFFFF;--bb-c-txt:#a93539;--bb-c-tint:#fce7e8;--bb-c-ring:#a93539}
+:root[data-bb-app="c2d"],:root[data-bb-mode="light"][data-bb-app="c2d"]{--bb-c:#0EA5B7;--bb-c-btn:#0a7a87;--bb-c-on:#FFFFFF;--bb-c-txt:#0a7a87;--bb-c-tint:#e0f3f6;--bb-c-ring:#0a7a87}
+:root[data-bb-app="c3d"],:root[data-bb-mode="light"][data-bb-app="c3d"]{--bb-c:#F2A007;--bb-c-btn:#F2A007;--bb-c-on:#221700;--bb-c-txt:#855804;--bb-c-tint:#fdf3df;--bb-c-ring:#855804}
+:root[data-bb-app="tor"],:root[data-bb-mode="light"][data-bb-app="tor"]{--bb-c:#1F5FAF;--bb-c-btn:#174682;--bb-c-on:#FFFFFF;--bb-c-txt:#174682;--bb-c-tint:#e2eaf5;--bb-c-ring:#174682}
+:root[data-bb-mode="hc"]{
+  --bb-bg:#000000;
+  --bb-panel:#000000;
+  --bb-fg:#FFFFFF;
+  --bb-muted:#D6D6DD;
+  --bb-line:#6FC3DF;
+  --bb-canvas:#000000;
+  --bb-hover:#000000;
+  --bb-shadow:none;
+  color-scheme:dark;
+}
+:root[data-bb-mode="hc"][data-bb-app="maketo"]{--bb-c:#7C5CFA;--bb-c-btn:#000000;--bb-c-on:#FFFFFF;--bb-c-txt:#1AEBFF;--bb-c-tint:transparent;--bb-c-ring:#F38518}
+:root[data-bb-mode="hc"][data-bb-app="pdfw"]{--bb-c:#E5484D;--bb-c-btn:#000000;--bb-c-on:#FFFFFF;--bb-c-txt:#1AEBFF;--bb-c-tint:transparent;--bb-c-ring:#F38518}
+:root[data-bb-mode="hc"][data-bb-app="c2d"]{--bb-c:#0EA5B7;--bb-c-btn:#000000;--bb-c-on:#FFFFFF;--bb-c-txt:#1AEBFF;--bb-c-tint:transparent;--bb-c-ring:#F38518}
+:root[data-bb-mode="hc"][data-bb-app="c3d"]{--bb-c:#F2A007;--bb-c-btn:#000000;--bb-c-on:#FFFFFF;--bb-c-txt:#1AEBFF;--bb-c-tint:transparent;--bb-c-ring:#F38518}
+:root[data-bb-mode="hc"][data-bb-app="tor"]{--bb-c:#1F5FAF;--bb-c-btn:#000000;--bb-c-on:#FFFFFF;--bb-c-txt:#1AEBFF;--bb-c-tint:transparent;--bb-c-ring:#F38518}
+:root[data-bb-mode="dark"]{
+  --bb-bg:#161A23;
+  --bb-panel:#1D222D;
+  --bb-fg:#E6EAF2;
+  --bb-muted:#9AA3B5;
+  --bb-line:#2B3341;
+  --bb-canvas:#12151C;
+  --bb-hover:#252B38;
+  --bb-shadow:0 8px 22px -6px color-mix(in srgb,var(--bb-c) 35%,transparent);
+  color-scheme:dark;
+}
+:root[data-bb-mode="dark"][data-bb-app="maketo"]{--bb-c:#7C5CFA;--bb-c-btn:#694ed5;--bb-c-on:#FFFFFF;--bb-c-txt:#ae9afc;--bb-c-tint:#2e2a57;--bb-c-ring:#ae9afc}
+:root[data-bb-mode="dark"][data-bb-app="pdfw"]{--bb-c:#E5484D;--bb-c-btn:#c33d41;--bb-c-on:#FFFFFF;--bb-c-txt:#ef8e91;--bb-c-tint:#48252d;--bb-c-ring:#ef8e91}
+:root[data-bb-mode="dark"][data-bb-app="c2d"]{--bb-c:#0EA5B7;--bb-c-btn:#0c8c9c;--bb-c-on:#FFFFFF;--bb-c-txt:#6ac7d2;--bb-c-tint:#143b47;--bb-c-ring:#6ac7d2}
+:root[data-bb-mode="dark"][data-bb-app="c3d"]{--bb-c:#F2A007;--bb-c-btn:#F2A007;--bb-c-on:#221700;--bb-c-txt:#f7c465;--bb-c-tint:#4b3a1c;--bb-c-ring:#f7c465}
+:root[data-bb-mode="dark"][data-bb-app="tor"]{--bb-c:#1F5FAF;--bb-c-btn:#1a5195;--bb-c-on:#FFFFFF;--bb-c-txt:#749ccd;--bb-c-tint:#182b45;--bb-c-ring:#749ccd}

@@ -1,0 +1,22 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/core",
+    "crates/render",
+    "crates/export",
+    "app",
+    "tools/genpdf",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+
+# S-SOL5-RAM: vá giới hạn cache tài nguyên Skia-GL (vendor/i-slint-renderer-skia/opengl_surface.rs)
+[patch.crates-io]
+i-slint-renderer-skia = { path = "vendor/i-slint-renderer-skia" }

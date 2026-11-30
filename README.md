@@ -22,9 +22,15 @@ crop and mark them up, then present full screen — no PowerPoint, no account, n
 Get the latest `TorSlides-…-portable-win64.zip` from [Releases](https://github.com/FelixNgH/TorSlides/releases/latest),
 unzip, and run `torreader-slides.exe`. Windows 10/11, 64-bit.
 
+## Source code
+This repository publishes the application shell: the UI and app (`app/`), the document model
+(`crates/core`) and assets, MIT licensed ([LICENSE](LICENSE)). The page renderer (`crates/render`)
+and the exporter (`crates/export`) are closed, so the workspace does not build on its own — use the
+free binaries from [Releases](https://github.com/FelixNgH/TorSlides/releases/latest).
+The published source is the latest preserved tree (0.1.x); the 0.1.1 binary includes small fixes
+made on a build machine that is no longer available.
+
 ## Feedback
 Bugs and ideas: [TorReader Discord](https://discord.gg/GMQYM59rAt) → **#feedback-slides**.
 
-More apps: [torreader.cloud](https://torreader.cloud) — TorReader PDF · TorSlides · TorVerse · TorReader 3D.
-
-© B&B Creations. Free to use. Third-party components: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) (PDFium BSD-3-Clause, Slint Royalty-Free — Made with Slint).
+By **Felix Nguyen Huy ([@FelixNgH](https://github.com/FelixNgH))** · [torreader.cloud](https://torreader.cloud) · © 2026 Torreader.cloud. Free to use. Third-party components: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) (PDFium BSD-3-Clause, Slint Royalty-Free — Made with Slint).

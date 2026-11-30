@@ -1,0 +1,635 @@
+import { Theme, App, MicroLabel, KeyCap, KeyNav } from "common.slint";
+
+// Một nút công cụ markup (64x52, bo r_sm 14px trên lưới 8px) — ô 64 ôm nhãn dài nhất 'Chỉ điểm' (≈57px) còn ≥ 3px mỗi bên
+component ToolBtn inherits Rectangle {
+    in property <string> tool-id;
+    in property <int> icon-angle: 0;
+    in property <image> icon;
+    in property <string> label;
+    // L23-6: cửa sổ thấp (Windows 1440×850) ⇒ ô 44px (icon + nhãn khít hơn), cột không cắt đáy
+    in property <bool> compact: false;
+    // v67: cửa sổ RẤT thấp (1366×690) ⇒ ô 40 px, vừa cả Hoàn tác/Xoá hết trong cột (trước: Xoá hết bị cắt nửa — L42-2)
+    in property <bool> tiny: false;
+    property <bool> active: App.tool == tool-id;
+    property <bool> hovered: ta.has-hover;
+    width: 64px;
+    height: tiny ? 40px : (compact ? 44px : 52px);
+    border-radius: Theme.r-sm;
+    background: active ? Theme.sel-bg : (hovered ? Theme.hover : transparent);
+    border-width: active && Theme.hc ? 2px : 0px;
+    border-color: Theme.c-txt;   // HC: đã chọn = xanh lơ (như thumbnail); cam c-ring dành riêng cho vòng focus bàn phím
+    animate background { duration: Theme.t-fast; }
+
+    function activate() {
+        // L28-1: đổi công cụ khi đang chọn Chữ ⇒ bỏ chọn qua Rust (xoá Chữ rỗng chưa gõ)
+        if (App.tool != tool-id && App.msel-id >= 0 && (App.msel-kind == "text" || App.msel-kind == "note")) { App.mark-select(-1); }
+        // v118/v119: "Đường" = đường trơn (0 đầu), "Mũi tên" luôn có đầu (giữ 2 đầu nếu người dùng đã chọn) — trước: Đường vẽ ra cũng có mũi tên
+        if (tool-id == "line") { App.mark-arrows = 0; }
+        else if (tool-id == "arrow" && App.mark-arrows == 0) { App.mark-arrows = 1; }
+        App.tool = tool-id;
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { App.close-menus(); root.activate(); }
+    }
+    KeyNav { label: root.label; act => { root.activate(); } }
+    // icon + nhãn đặt TUYỆT ĐỐI (không layout): nhãn rộng theo chữ, được tràn đều 2 phía
+    // vào khe 8px giữa 2 cột — "Chỉ điểm" (≈56px) không bị cắt chữ "m" thành "điển"
+    Image {
+        x: (parent.width - 20px) / 2;
+        y: root.tiny ? 2px : (root.compact ? 4px : 7px);   // Opus v76: icon 18 → 20 px (giám khảo: icon nhỏ so với nhãn 13 px)
+        source: icon;
+        colorize: active ? Theme.sel-fg : Theme.fg;
+        width: 20px;
+        height: 20px;
+    }
+    Text {
+            x: (parent.width - self.width) / 2;
+            y: root.tiny ? 22px : (root.compact ? 25px : 30px);
+            width: self.preferred-width;
+            height: 16px;
+            vertical-alignment: center;
+            text: label;
+            font-family: Theme.font-body;
+            font-size: 13px;   // chữ thân ≥ 13 (tiêu chí 3)
+            font-weight: active ? 600 : 500;
+            color: active ? Theme.sel-fg : (hovered ? Theme.fg : Theme.fg2);
+            horizontal-alignment: center;
+    }
+}
+
+// Chấm màu (màu markup là dữ liệu người dùng chọn)
+component ColorDot inherits Rectangle {
+    in property <color> c;  // bb-ok: mau markup la du lieu
+    in property <bool> sel: c == App.mark-color;
+    width: 24px;
+    height: 24px;
+    border-radius: 12px;
+    background: c;
+    border-width: 1.5px;
+    border-color: sel ? Theme.c-ring : (Theme.hc ? Theme.fg : Theme.mode == 1 ? #FFFFFF.with-alpha(0.45) : #000000.with-alpha(0.20)); // bb-ok: vien cham mau (L26-4: HC viền trắng — chấm tối không chìm nền đen)
+
+    if (sel) : Rectangle {
+        x: -3px;
+        y: -3px;
+        width: parent.width + 6px;
+        height: parent.height + 6px;
+        border-radius: (parent.width + 6px) / 2;
+        background: transparent;
+        border-width: 2px;
+        border-color: Theme.c-ring;
+    }
+    dta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            App.close-menus();
+            App.mark-color = c;
+            App.props-open = true;
+        }
+    }
+    KeyNav { label: @tr("Chọn màu"); radius: 12px; act => { App.mark-color = root.c; App.props-open = true; } }
+}
+
+// v67: nút thao tác CHỈ ICON (cột rất thấp): Hoàn tác / Xoá hết cạnh nhau, pill 64×34 — cùng khuôn nút bật/tắt cột thường
+component RackAct inherits Rectangle {
+    in property <bool> can-act;
+    in property <image> icon;
+    in property <bool> danger: false;
+    in property <string> tip;           // SOL2-1: nút chỉ-icon phải có tên (+ phím tắt) khi rê
+    callback act();
+    width: 64px;
+    height: 34px;
+    border-radius: Theme.r-pill;
+    border-width: can-act || Theme.hc ? 1px : 0px;
+    border-color: can-act || !Theme.hc ? Theme.line : Theme.off-fg;
+    background: can-act
+        ? (rta.has-hover ? (root.danger ? Theme.danger.with-alpha(0.08) : Theme.hover) : Theme.bg)
+        : (Theme.mode == 1 ? #FFFFFF.with-alpha(0.045) : Theme.chip-bg); // bb-ok: giếng tắt
+    animate background { duration: Theme.t-fast; }
+    Image {
+        x: (parent.width - 16px) / 2;
+        y: (parent.height - 16px) / 2;
+        width: 16px; height: 16px;
+        source: root.icon;
+        colorize: can-act ? (rta.has-hover && root.danger ? Theme.danger : Theme.fg) : Theme.off-txt;
+    }
+    rta := TouchArea {
+        mouse-cursor: can-act ? pointer : not-allowed;
+        clicked => { App.close-menus(); if (can-act) { root.act(); } }
+        // SOL5-UI1: thẻ nổi vẽ ở gốc app (app.slint) — ra mặt bàn bên phải cột, không che ô màu/nhãn ĐÁNH DẤU
+        changed has-hover => {
+            if (self.has-hover) { App.rack-tip = root.tip; App.rack-tip-x = -1px; App.rack-tip-y = root.absolute-position.y + root.height / 2; }
+            else if (App.rack-tip == root.tip) { App.rack-tip = ""; }
+        }
+    }
+    KeyNav { label: root.tip; ok: root.can-act; radius: Theme.r-pill; act => { root.act(); } }
+}
+
+// Cột công cụ markup 152px (lưới 8): lề 8 + 64 + 8 + 64 + 8 (viền phải 1px tính trong lề phải)
+export component ToolRack inherits Rectangle {
+    // L23-6: cột thấp (Windows 1440×850) ⇒ ô công cụ 44px + khe hẹp; vẫn thiếu thì CUỘN
+    // (Flickable — kích thước bố cục của cột KHÔNG phụ thuộc nội dung ⇒ không vòng ràng buộc)
+    property <bool> compact: root.height < 690px;
+    property <bool> tiny: root.height < 520px;
+    // L26-2: danh sách GHI CHÚ không bao giờ bị cắt đáy — số dòng hiện tính từ CHIỀU CAO CỘT (hằng
+    // đầu cột: lưới + nét/màu + Hoàn tác/Xoá hết + nhãn GHI CHÚ; không đọc hình học nội dung ⇒ không
+    // vòng ràng buộc). Thiếu chỗ ⇒ bớt dòng + dòng "+N ghi chú nữa". Cột gọn: dòng 1 tầng 28px.
+    property <length> head-h: root.tiny ? 440px : (root.compact ? 539px : 637px);
+    property <length> list-avail: root.height - root.head-h - 12px;
+    property <length> row-h: root.compact ? 28px : 38px;   // v96: 38 (từ 40) — 2 đánh dấu vẫn đủ chỗ ghim khối PHÍM TẮT, cột trái không nhảy bố cục
+    property <int> mk-n: App.mark-model.length;
+    property <bool> all-fit: root.mk-n <= 4 && root.mk-n * root.row-h <= root.list-avail;
+    property <int> show-n: root.all-fit ? root.mk-n
+        : min(4, max(1, Math.floor((root.list-avail - 24px) / root.row-h)));
+    width: 152px;
+    min-height: 0px;
+    background: Theme.panel;
+    clip: true;
+
+    // nền cột: bấm chỗ trống vẫn đóng menu đang mở (lớp «bấm ra ngoài» chừa cột này cho nút công cụ — L46-03)
+    TouchArea { clicked => { App.close-menus(); } }
+    // viền phải 1px
+    Rectangle {
+        x: parent.width - 1px;
+        width: 1px;
+        height: 100%;
+        background: Theme.line;
+    }
+
+    // vòng 27: khoảng trống đáy cột có CẤU TRÚC — khối PHÍM TẮT thật (F5, ← →) neo đáy, chỉ khi danh sách
+    // ĐÁNH DẤU không cần chỗ đó (cột thấp / nhiều dòng ⇒ ẩn; không bao giờ đè danh sách)
+    property <bool> hint-fit: !root.compact && root.list-avail >= 112px;
+    property <length> list-used: root.mk-n == 0 ? (root.hint-fit ? 112px : 44px) : root.show-n * root.row-h + (root.mk-n > root.show-n ? 24px : 0px);
+    property <bool> keys-fit: !root.compact && root.list-avail - root.list-used >= 96px;
+    if (root.keys-fit) : Rectangle {
+        x: 8px;
+        y: root.height - 12px - 80px;
+        width: 136px;
+        height: 80px;
+        Rectangle { x: 0px; y: 0px; width: parent.width; height: 1px; background: Theme.line; }
+        MicroLabel { x: 4px; y: 6px; height: 20px; text: @tr("PHÍM TẮT"); }   // v82: cao 20 — hàng 16 cắt đỉnh dấu chồng Ắ
+        for k[i] in [{ c: "F5", t: @tr("Trình chiếu") }, { c: "PgDn", t: @tr("Trang sau") }] : Rectangle {
+            y: 32px + i * 24px;
+            height: 20px;
+            width: parent.width;
+            kc := KeyCap { x: 4px; min-w: 48px; text: k.c; }
+            Text {
+                x: 60px;
+                width: parent.width - 60px;
+                height: 20px;
+                text: k.t;
+                font-size: 13px;
+                color: Theme.fg2;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+        }
+    }
+
+    // Opus v76: cột 1000 px cao còn ~80 px trống đáy khi chưa có đánh dấu (giám khảo: "khoảng trống không cấu trúc")
+    // ⇒ khối PHÍM TẮT gọn 2 dòng (F5, PgDn) neo đáy; chỉ khi KHÔNG đủ chỗ cho khối đầy đủ và danh sách trống.
+    property <bool> keys-mini: !root.keys-fit && !root.compact && root.height >= 760px && (root.mk-n == 0 || root.list-avail - root.list-used >= 66px);   // vòng 7: có 1–2 đánh dấu vẫn ghim PHÍM TẮT (cột trái không nhảy bố cục giữa các trạng thái)
+    if (root.keys-mini) : Rectangle {
+        x: 8px;
+        y: root.height - 11px - 66px;   // v82: đáy thở 11 px (trước 8 — giám khảo: khối PHÍM TẮT sát thanh dưới)
+        width: 136px;
+        height: 66px;
+        Rectangle { x: 0px; y: 0px; width: parent.width; height: 1px; background: Theme.line; }
+        MicroLabel { x: 4px; y: 2px; height: 20px; text: @tr("PHÍM TẮT"); }   // v82: cao 20 — hàng 16 cắt đỉnh dấu chồng Ắ
+        for k[i] in [{ c: "F5", t: @tr("Trình chiếu") }, { c: "PgDn", t: @tr("Trang sau") }] : Rectangle {
+            y: 24px + i * 22px;   // Opus v88: phím có viền ⇒ khe 2 px (trước nhịp 19 < cao 20 chồng 1 px)
+            height: 20px;
+            width: parent.width;
+            KeyCap { x: 4px; min-w: 48px; text: k.c; }
+            Text {
+                x: 60px;
+                width: parent.width - 60px;
+                height: 20px;
+                text: k.t;
+                font-size: 13px;
+                color: Theme.fg2;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+        }
+    }
+
+    fl := Flickable {
+    width: root.width - 1px;
+    height: root.height;
+    content-width: self.width;
+    content-height: max(self.height, rk-lay.preferred-height);
+    rk-lay := VerticalLayout {
+        width: root.width - 1px;
+        // lưới 2 cột 64+8+64 = 136 vừa khít (tâm cột 40 / 112, trục giữa 76 trùng trục cụm màu
+        // + nút dưới); lề phải 7 + viền 1 = 8 ⇒ hai mép đều 8px
+        padding-left: 8px;
+        padding-right: 7px;
+        padding-top: root.tiny ? 4px : 6px;
+        padding-bottom: root.tiny ? 6px : 12px;
+        alignment: start;
+        spacing: root.tiny ? 3px : (root.compact ? 6px : 10px);
+
+        // lưới 2 cột x 6 hàng, 12 nút, gap 8
+        VerticalLayout {
+            alignment: center;
+            spacing: root.compact ? 4px : 6px;
+            HorizontalLayout { alignment: center; spacing: 8px;
+                ToolBtn { compact: root.compact; tiny: root.tiny; tool-id: "select"; icon: @image-url("../../assets/brand/icons/mouse-pointer-2.svg"); label: @tr("Chọn"); }
+                ToolBtn { compact: root.compact; tiny: root.tiny; tool-id: "pen"; icon: @image-url("../../assets/brand/icons/pencil.svg"); label: @tr("Bút"); }
+            }
+            HorizontalLayout { alignment: center; spacing: 8px;
+                ToolBtn { compact: root.compact; tiny: root.tiny; tool-id: "hi"; icon: @image-url("../../assets/brand/icons/highlighter.svg"); label: @tr("Tô sáng"); }
+                ToolBtn { compact: root.compact; tiny: root.tiny; tool-id: "line"; icon: @image-url("../../assets/brand/icons/slash.svg"); label: @tr("Đường"); }
+            }
+            HorizontalLayout { alignment: center; spacing: 8px;
+                ToolBtn { compact: root.compact; tiny: root.tiny; tool-id: "arrow"; icon: @image-url("../../assets/brand/icons/move-up-right.svg"); label: @tr("Mũi tên"); }
+                ToolBtn { compact: root.compact; tiny: root.tiny; tool-id: "rect"; icon: @image-url("../../assets/brand/icons/square.svg"); label: @tr("Khung"); }
+            }
+            HorizontalLayout { alignment: center; spacing: 8px;
+                ToolBtn { compact: root.compact; tiny: root.tiny; tool-id: "ellipse"; icon: @image-url("../../assets/brand/icons/circle.svg"); label: @tr("Elip"); }
+                ToolBtn { compact: root.compact; tiny: root.tiny; tool-id: "cloud"; icon: @image-url("../../assets/brand/icons/revision-cloud.svg"); label: @tr("Mây"); }
+            }
+            HorizontalLayout { alignment: center; spacing: 8px;
+                ToolBtn { compact: root.compact; tiny: root.tiny; tool-id: "text"; icon: @image-url("../../assets/brand/icons/type.svg"); label: @tr("Chữ"); }
+                ToolBtn { compact: root.compact; tiny: root.tiny; tool-id: "note"; icon: @image-url("../../assets/brand/icons/sticky-note.svg"); label: @tr("Ghi chú"); }
+            }
+            HorizontalLayout { alignment: center; spacing: 8px;
+                ToolBtn { compact: root.compact; tiny: root.tiny; tool-id: "laser"; icon: @image-url("../../assets/brand/icons/pointer.svg"); label: @tr("Chỉ điểm"); }
+                ToolBtn { compact: root.compact; tiny: root.tiny; tool-id: "eraser"; icon: @image-url("../../assets/brand/icons/eraser.svg"); label: @tr("Tẩy"); }
+            }
+        }
+
+        // vạch ngăn 96x1 canh giữa
+        // nhãn nhóm NÉT · MÀU nằm TRÊN vạch ngăn (kiểu fieldset) — cùng giọng nhãn GHI CHÚ, không đẩy bố cục
+        // khối 17px: vạch ở y 12 ⇒ khe TRÊN nhãn (14) > khe DƯỚI (7) — nhãn thuộc nhóm bên dưới
+        Rectangle {
+            height: 17px;
+            Rectangle {
+                x: (parent.width - self.width) / 2;
+                y: 12px;
+                height: 1px;
+                width: 136px;
+                background: Theme.line;
+                Rectangle {
+                    x: 0px;
+                    y: -8px;
+                    width: nm.preferred-width + 12px;
+                    height: 16px;
+                    background: Theme.panel;
+                    // vòng 24: nhãn nhóm thẳng MỘT mép x = 12 với "GHI CHÚ" + danh sách ghi chú (lệch 4 px cũ)
+                    nm := MicroLabel { x: 4px; height: 16px; text: @tr("NÉT · MÀU"); }
+                }
+            }
+        }
+
+        // nút màu + độ dày (136x40) canh giữa — cùng bề rộng lưới công cụ
+        HorizontalLayout {
+            alignment: center;
+            Rectangle {
+                width: 136px;
+                height: 40px;
+                border-radius: Theme.r-pill;   // vòng 25: chip/nút phụ = PILL (một khuôn với chip Trang ở thanh đáy)
+                border-width: 1px;
+                border-color: Theme.line;
+                background: cta.has-hover ? Theme.hover : Theme.bg;
+                cta := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { App.close-menus(); App.props-open = !App.props-open; }
+                }
+                KeyNav { label: @tr("Thuộc tính"); radius: Theme.r-pill; act => { App.props-open = !App.props-open; } }
+                HorizontalLayout {
+                    alignment: center;
+                    spacing: 8px;
+                    // mẫu nét thật (dày theo cỡ nét, kẹp 1–6px) — số đo có hình
+                    Rectangle {
+                        width: 14px;
+                        height: parent.height;
+                        Rectangle {
+                            y: (parent.height - self.height) / 2;
+                            width: 14px;
+                            height: max(1px, min(6px, App.mark-width * 1px));
+                            border-radius: self.height / 2;
+                            background: App.mark-color;
+                        }
+                    }
+                    Text {
+                        text: Math.round(App.mark-width) + " px";
+                        font-family: Theme.font-mono;
+                        font-size: 13px;
+                        font-weight: 600;
+                        color: Theme.fg;
+                        vertical-alignment: center;
+                    }
+                    Rectangle {
+                        width: 14px;
+                        height: parent.height;
+                        Image {
+                            y: (parent.height - self.height) / 2;
+                            source: @image-url("../../assets/brand/icons/chevron-down.svg");
+                            colorize: Theme.muted;
+                            width: 14px;
+                            height: 14px;
+                        }
+                    }
+                }
+            }
+        }
+
+        // 6 màu dùng gần đây (lưới 3 cột, bước 36 ⇒ tâm 40/76/112 = đúng tâm 2 cột công cụ + trục giữa)
+        HorizontalLayout { alignment: center; spacing: 12px;
+            ColorDot { c: #E5484D; }  // bb-ok: mau markup la du lieu
+            ColorDot { c: #FF8A3D; }  // bb-ok: mau markup la du lieu
+            ColorDot { c: #FFB224; }  // bb-ok: mau markup la du lieu
+        }
+        HorizontalLayout { alignment: center; spacing: 12px;
+            ColorDot { c: #1FA67A; }  // bb-ok: mau markup la du lieu
+            ColorDot { c: #2D7FF9; }  // bb-ok: mau markup la du lieu
+            ColorDot { c: Theme.mode == 1 ? #E2E8F0 : #344054; }  // bb-ok: mau thu 6 sang tren dark mode
+        }
+
+        if (root.tiny) : HorizontalLayout {
+            alignment: center;
+            spacing: 8px;
+            RackAct { tip: @tr("Hoàn tác · Ctrl+Z"); can-act: App.can-undo; icon: @image-url("../../assets/brand/icons/undo-2.svg"); act => { App.undo(); } }
+            RackAct { tip: @tr("Xoá hết đánh dấu · trang này"); can-act: App.mark-model.length > 0; danger: true; icon: @image-url("../../assets/brand/icons/trash-2.svg"); act => { App.mark-clear(); } }
+        }
+        // Undo markup / Clear slide (136x38) canh giữa (disabled khi chưa có nét vẽ)
+        if (!root.tiny) : HorizontalLayout {
+            alignment: center;
+            Rectangle {
+                property <bool> can-act: App.can-undo;
+                width: 136px;
+                height: root.compact ? 34px : 38px;
+                border-radius: Theme.r-pill;
+                // vòng 27 (v62 cả 2: "tắt gần giống thường"): BẬT = nút nổi (nền giấy + viền + bóng 1 px);
+                // TẮT = giếng phẳng chip-bg KHÔNG viền, không bóng — cùng hình pill, khác lớp vật liệu
+                border-width: can-act || Theme.hc ? 1px : 0px;
+                border-color: can-act
+                    ? (Theme.hc ? (uta.has-hover ? Theme.hc-attn : Theme.line) : (uta.has-hover ? Theme.c : Theme.line))
+                    : (Theme.hc ? Theme.off-fg : Theme.line);   // HC: viền nút TẮT lùi hẳn (trước = viền BẬT ⇒ không phân biệt)
+                background: can-act
+                    ? (uta.has-hover ? Theme.hover : Theme.bg)
+                    : (Theme.mode == 1 ? #FFFFFF.with-alpha(0.045) : Theme.chip-bg); // bb-ok: giếng tắt Tối nhạt hơn chip (không giống nút)
+                drop-shadow-color: can-act && !Theme.hc ? Theme.shadow-neutral.with-alpha(0.10) : transparent;
+                drop-shadow-blur: 2px;
+                drop-shadow-offset-y: 1px;
+
+                if (can-act && uta.has-hover) : Rectangle {
+                    x: -3px;
+                    y: -3px;
+                    width: parent.width + 6px;
+                    height: parent.height + 6px;
+                    border-radius: Theme.r-pill;
+                    border-width: 2px;
+                    border-color: Theme.c.with-alpha(0.35);
+                    background: transparent;
+                }
+
+                HorizontalLayout {
+                    alignment: center;
+                    spacing: 8px;
+                    Rectangle {
+                        width: 16px;
+                        height: parent.height;
+                        Image {
+                            y: (parent.height - self.height) / 2;
+                            source: @image-url("../../assets/brand/icons/undo-2.svg");
+                            width: 16px;
+                            height: 16px;
+                            colorize: can-act ? (uta.has-hover ? Theme.c-txt : Theme.fg) : Theme.off-txt;
+                        }
+                    }
+                    Text {
+                        text: @tr("Hoàn tác");
+                        font-size: 13px;
+                        font-weight: 500;
+                        color: can-act ? (uta.has-hover ? Theme.c-txt : Theme.fg) : Theme.off-txt;
+                        vertical-alignment: center;
+                    }
+                }
+                // tắt = chữ off-fg (≥ 4,5:1) + nền trong suốt; không làm mờ cả khối (tương phản 2:1 cũ)
+                uta := TouchArea {
+                    mouse-cursor: can-act ? pointer : not-allowed;
+                    clicked => { App.close-menus(); if (can-act) { App.undo(); } }
+                }
+                KeyNav { label: @tr("Hoàn tác"); ok: can-act; radius: Theme.r-pill; act => { App.undo(); } }
+            }
+        }
+        if (!root.tiny) : HorizontalLayout {
+            alignment: center;
+            Rectangle {
+                property <bool> can-act: App.mark-model.length > 0;
+                width: 136px;
+                height: root.compact ? 34px : 38px;
+                border-radius: Theme.r-pill;
+                // vòng 27 (v62 cả 2: "tắt gần giống thường"): BẬT = nút nổi (nền giấy + viền + bóng 1 px);
+                // TẮT = giếng phẳng chip-bg KHÔNG viền, không bóng — cùng hình pill, khác lớp vật liệu
+                border-width: can-act || Theme.hc ? 1px : 0px;
+                border-color: can-act
+                    ? (Theme.hc ? (lta.has-hover ? Theme.hc-attn : Theme.line) : (lta.has-hover ? Theme.danger : Theme.line))
+                    : (Theme.hc ? Theme.off-fg : Theme.line);
+                background: can-act
+                    ? (lta.has-hover ? Theme.danger.with-alpha(0.08) : Theme.bg)
+                    : (Theme.mode == 1 ? #FFFFFF.with-alpha(0.045) : Theme.chip-bg); // bb-ok: giếng tắt Tối nhạt hơn chip (không giống nút)
+                drop-shadow-color: can-act && !Theme.hc ? Theme.shadow-neutral.with-alpha(0.10) : transparent;
+                drop-shadow-blur: 2px;
+                drop-shadow-offset-y: 1px;
+
+                if (can-act && lta.has-hover) : Rectangle {
+                    x: -3px;
+                    y: -3px;
+                    width: parent.width + 6px;
+                    height: parent.height + 6px;
+                    border-radius: Theme.r-pill;
+                    border-width: 2px;
+                    border-color: Theme.danger.with-alpha(0.35);
+                    background: transparent;
+                }
+
+                HorizontalLayout {
+                    alignment: center;
+                    spacing: 8px;
+                    Rectangle {
+                        width: 16px;
+                        height: parent.height;
+                        Image {
+                            y: (parent.height - self.height) / 2;
+                            source: @image-url("../../assets/brand/icons/trash-2.svg");
+                            width: 16px;
+                            height: 16px;
+                            // vòng 25: đỏ CHỈ khi rê (đỏ thường trực lấn chỗ nhấn màu app — giám khảo v46)
+                            colorize: can-act ? (lta.has-hover ? Theme.danger : Theme.fg) : Theme.off-txt;
+                        }
+                    }
+                    Text {
+                        text: @tr("Xoá hết");
+                        font-size: 13px;
+                        font-weight: 500;
+                        color: can-act ? (lta.has-hover ? Theme.danger : Theme.fg) : Theme.off-txt;
+                        vertical-alignment: center;
+                    }
+                }
+                lta := TouchArea {
+                    mouse-cursor: can-act ? pointer : not-allowed;
+                    clicked => { App.close-menus(); if (can-act) { App.mark-clear(); } }
+                }
+                KeyNav { label: @tr("Xoá hết"); ok: can-act; radius: Theme.r-pill; act => { App.mark-clear(); } }
+            }
+        }
+        // số ghi chú trên trang — ngay dưới nhóm Hoàn tác/Xoá hết (cùng nhóm thao tác chú thích)
+        Rectangle {
+            height: 28px;
+            Rectangle { x: 0px; y: 4px; width: parent.width; height: 1px; background: Theme.line; }   // cùng bề rộng 136 vạch NÉT · MÀU
+            MicroLabel { x: 4px; y: 10px; height: 20px; text: @tr("ĐÁNH DẤU"); }   // vòng 26: tránh trùng tên công cụ "Ghi chú" (danh sách gồm MỌI nét)
+            Text {
+                width: self.preferred-width;
+                x: parent.width - 4px - self.width;
+                y: 12px;
+                height: 16px;
+                text: (App.mark-model.length < 10 ? "0" : "") + App.mark-model.length;
+                font-family: Theme.font-mono;
+                font-size: 12px;
+                font-weight: 700;
+                color: App.mark-model.length > 0 ? Theme.fg : Theme.micro;   // số đếm = trung tính (màu app chỉ chỗ cố định)
+                vertical-alignment: center;
+            }
+        }
+        // màn trống của nhóm ghi chú: một câu cân 2 dòng (không để cột trơn)
+        if (App.mark-model.length == 0) : VerticalLayout {
+            padding-left: 4px;
+            padding-right: 4px;
+            spacing: 6px;
+            Text {
+                text: @tr("Chưa có đánh dấu.");
+                font-size: 13px;
+                color: Theme.fg2;
+                wrap: word-wrap;
+            }
+            // v67 (góp ý nghiệm thu "trạng thái trống chỉ 1 dòng"): thêm HƯỚNG DẪN thao tác kế tiếp; cột thấp (compact) giữ 1 dòng
+            // v71: bỏ icon treo lệch + ngắt dòng CÓ CHỦ ĐÍCH (2 dòng cân, không "Khung để / khoanh vùng")
+            if (root.hint-fit) : Text {
+                text: @tr("Dùng Bút hoặc\nKhung để khoanh.");
+                font-size: 13px;
+                color: Theme.micro;
+                wrap: word-wrap;
+            }
+        }
+        // danh sách ghi chú trên trang (CHỈ HIỂN THỊ): chấm màu nét + loại + số thứ tự mono
+        VerticalLayout {
+            spacing: 0px;
+            for m[i] in App.mark-model : Rectangle {
+                // vòng 11: 2 dòng — loại (13px) + VỊ TRÍ trên trang (mono vi mô "920 · 760" = x · y px của slide)
+                height: i < root.show-n ? root.row-h : 0px;
+                visible: i < root.show-n;
+                // vòng 10: ghi chú ĐANG CHỌN trên slide sáng dòng tương ứng (liên kết danh sách ↔ nét)
+                border-radius: 8px;
+                background: m.id == App.msel-id ? Theme.c-tint : (rta.has-hover ? Theme.hover : transparent);
+                animate background { duration: Theme.t-fast; }
+                // vòng 26: rê dòng ⇒ số hiệu tương ứng trên slide đổi đặc; bấm dòng ⇒ chọn nét
+                rta := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { App.close-menus(); App.mark-select(m.id); }   // dòng rê sáng mà bấm không làm gì = nút chết (quét Windows 28/10): bấm ⇒ chọn nét + mở bảng Nét & màu
+                    changed has-hover => {
+                        if (self.has-hover) { App.mk-hover = m.id; } else if (App.mk-hover == m.id) { App.mk-hover = -1; }
+                    }
+                }
+                // số THỨ TỰ đứng đầu dòng (mono vi mô) — không đọc nhầm thành số đếm
+                Text {
+                    x: 4px;
+                    y: root.compact ? 5px : 4px;
+                    width: 18px;
+                    height: 18px;
+                    text: (i < 9 ? "0" : "") + (i + 1);
+                    font-family: Theme.font-mono;
+                    font-size: 12px;
+                    font-weight: 600;
+                    color: Theme.micro;
+                    vertical-alignment: center;
+                }
+                // vòng 27 (v64 Tối: "chỉ có chấm màu"): ICON công cụ Lucide (cùng icon cột trên) tô MÀU NÉT —
+                // một ký hiệu nói cả loại lẫn màu; dòng chọn ⇒ icon màu app
+                Image {
+                    x: 23px;
+                    y: (root.compact ? 5px : 4px) + 2px;
+                    width: 14px;
+                    height: 14px;
+                    source: m.kind == "pen" ? @image-url("../../assets/brand/icons/pencil.svg")
+                        : m.kind == "hi" ? @image-url("../../assets/brand/icons/highlighter.svg")
+                        : m.kind == "line" ? @image-url("../../assets/brand/icons/slash.svg")
+                        : m.kind == "arrow" ? @image-url("../../assets/brand/icons/move-up-right.svg")
+                        : m.kind == "rect" ? @image-url("../../assets/brand/icons/square.svg")
+                        : m.kind == "ellipse" ? @image-url("../../assets/brand/icons/circle.svg")
+                        : m.kind == "cloud" ? @image-url("../../assets/brand/icons/revision-cloud.svg")
+                        : m.kind == "text" ? @image-url("../../assets/brand/icons/type.svg")
+                        : m.kind == "note" ? @image-url("../../assets/brand/icons/sticky-note.svg")
+                        : @image-url("../../assets/brand/icons/pencil.svg");
+                    colorize: Theme.hc ? Theme.fg : (m.color.alpha < 0.2 ? Theme.fg2 : m.color);
+                }
+                // vòng 27 (v65 Tối: "x 421 · y 3…" bị cắt — số đo phải đọc trọn): trục x/y = micro mờ, số = mono
+                // fg2, khe 8 thay " · " ⇒ "x 1920  y 1080" vẫn vừa cột 96 px
+                HorizontalLayout {
+                    x: 44px;
+                    y: 20px;
+                    width: parent.width - 44px;
+                    height: 16px;
+                    visible: !root.compact;   // cột gọn: dòng 1 tầng, bỏ toạ độ
+                    spacing: 3px;
+                    alignment: start;
+                    Text { text: "x"; font-family: Theme.font-mono; font-size: 12px; color: Theme.micro; vertical-alignment: center; }
+                    Text { text: round(m.x * App.res-w / 100); font-family: Theme.font-mono; font-size: 12px; font-weight: 500; color: Theme.fg2; vertical-alignment: center; }
+                    Rectangle { width: 5px; }
+                    Text { text: "y"; font-family: Theme.font-mono; font-size: 12px; color: Theme.micro; vertical-alignment: center; }
+                    Text { text: round(m.y * App.res-h / 100); font-family: Theme.font-mono; font-size: 12px; font-weight: 500; color: Theme.fg2; vertical-alignment: center; }
+                }
+                Text {
+                    x: 44px;
+                    y: root.compact ? 5px : 4px;
+                    width: parent.width - 44px;
+                    height: 18px;
+                    text: (m.kind == "pen" ? @tr("Bút") : m.kind == "hi" ? @tr("Tô sáng") : m.kind == "line" ? @tr("Đường")
+                        : m.kind == "arrow" ? @tr("Mũi tên") : m.kind == "rect" ? @tr("Khung") : m.kind == "ellipse" ? @tr("Elip")
+                        : m.kind == "cloud" ? @tr("Mây") : m.kind == "text" ? @tr("Chữ") : m.kind == "note" ? @tr("Ghi chú") : @tr("Nét"))
+                        + ((m.kind == "text" || m.kind == "note") && m.text != "" ? " · " + m.text : "");
+                    font-size: 13px;
+                    font-weight: m.id == App.msel-id ? 600 : 500;
+                    color: m.id == App.msel-id ? Theme.c-txt : Theme.fg;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+            }
+            if (root.mk-n > root.show-n) : Rectangle {
+                height: 24px;
+                Text {
+                    x: 4px;   // thẳng cột số thứ tự — không tràn mép cột 152
+                    width: parent.width - 4px;
+                    overflow: elide;
+                    height: parent.height;
+                    text: @tr("+{} đánh dấu nữa", root.mk-n - root.show-n);
+                    font-size: 12px;
+                    color: Theme.fg2;
+                    vertical-alignment: center;
+                }
+            }
+        }
+    }
+    }
+    // còn nội dung cuộn bên dưới ⇒ mờ dần ở đáy (không để chữ/vạch bị cắt ngang như lỗi)
+    // + mũi tên nhỏ ở giữa: gợi «còn nữa, lăn chuột xuống» (cửa sổ thấp giấu Hoàn tác/Xoá hết/ĐÁNH DẤU)
+    Rectangle {
+        x: 0px;
+        y: root.height - 36px;
+        width: root.width - 1px;
+        height: 36px;
+        visible: fl.content-height > fl.height + 1px && fl.content-y + fl.content-height > fl.height + 1px;
+        background: @linear-gradient(180deg, Theme.panel.transparentize(1), Theme.panel 70%);
+        Image {
+            x: (parent.width - self.width) / 2;
+            y: parent.height - self.height - 2px;
+            source: @image-url("../../assets/brand/icons/chevron-down.svg");
+            colorize: Theme.muted;
+            width: 14px;
+            height: 14px;
+        }
+    }
+}

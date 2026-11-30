@@ -1,0 +1,760 @@
+# TorSlides — bảng chuỗi duy nhất. msgid = tiếng Việt gốc (dùng trong .slint @tr và Rust tr()), msgstr = tiếng Anh.
+# Thêm chuỗi mới: viết msgid ở mã nguồn rồi thêm dòng vào đây; `cargo test -p torreader-slides i18n` bắt thiếu/thừa.
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: en\n"
+"MIME-Version: 1.0\n"
+
+msgid "+{} đánh dấu nữa"
+msgstr "+{} more"
+
+msgid "BIỂU TƯỢNG"
+msgstr "ICONS"
+
+msgid "Bút"
+msgstr "Pen"
+
+msgid "Bản trình bày"
+msgstr "Presentation"
+
+msgid "Bấm một trang PDF ở dải phía trên để thêm, hoặc kéo thả để đặt đúng chỗ."
+msgstr "Click a PDF page in the strip above to add it, or drag and drop to place it exactly."
+
+msgid "Bấm «Mở PDF…» bên dưới, hoặc kéo thả tệp PDF vào cửa sổ."
+msgstr "Click “Open PDF…” below, or drop a PDF file onto the window."
+
+msgid "Bật"
+msgstr "On"
+
+msgid "Bỏ nháp"
+msgstr "Discard draft"
+
+msgid "Bộ đệm ảnh trang không dùng được — đang dựng trực tiếp, sẽ chậm hơn"
+msgstr "Page image cache unavailable — rendering directly, may be slower"
+
+msgid "CHUYỂN CẢNH"
+msgstr "TRANSITION"
+
+msgid "CHẾ ĐỘ"
+msgstr "MODE"
+
+msgid "Chiếu vòng lặp kèm hiệu ứng chuyển cảnh"
+msgstr "Looping slideshow with transitions"
+
+msgid "Chưa có trang PDF nào để lưu"
+msgstr "No PDF pages to save yet"
+
+msgid "Chưa có trang PDF nào để xuất"
+msgstr "No PDF pages to export yet"
+
+msgid "Chưa có tệp"
+msgstr "No file"
+
+msgid "Chưa có đánh dấu."
+msgstr "No marks yet."
+
+msgid "Chưa mở {}: {} (nháp giữ nguyên)"
+msgstr "Couldn't open {}: {} (draft kept)"
+
+msgid "Chưa đặt tiêu đề trang PDF"
+msgstr "Untitled PDF page"
+
+msgid "Chấm"
+msgstr "Dot"
+
+msgid "Chỉ mở được tệp .pdf hoặc .pdfsl"
+msgstr "Only .pdf or .pdfsl files can be opened"
+
+msgid "Chỉ điểm"
+msgstr "Pointer"
+
+msgid "Chỉnh khung"
+msgstr "Adjust frame"
+
+msgid "Chọn"
+msgstr "Select"
+
+msgid "Chọn màu"
+msgstr "Pick color"
+
+msgid "Chọn thư mục USB cho TV"
+msgstr "Choose USB folder for TV"
+
+msgid "Chọn thư mục ảnh"
+msgstr "Choose images folder"
+
+msgid "Chữ"
+msgstr "Text"
+
+msgid "Co giãn"
+msgstr "Scale"
+
+msgid "Cắt ảnh"
+msgstr "Crop"
+
+msgid "Cỡ chữ"
+msgstr "Size"
+
+msgid "Dùng Bút hoặc\nKhung để khoanh."
+msgstr "Use Pen or\nFrame to outline."
+
+msgid "Dùng màu"
+msgstr "Use color"
+
+msgid "DỰ ÁN"
+msgstr "PROJECT"
+
+msgid "Dự án TorSlides"
+msgstr "TorSlides project"
+
+msgid "Dự án TorSlides / PDF"
+msgstr "TorSlides project / PDF"
+
+msgid "Dự án có thay đổi chưa lưu.\nLưu trước khi mở dự án khác?"
+msgstr "This project has unsaved changes.\nSave before opening another project?"
+
+msgid "Dự án có thay đổi chưa lưu.\nLưu trước khi đóng TorSlides?"
+msgstr "This project has unsaved changes.\nSave before closing TorSlides?"
+
+msgid "Dựng trang trình chiếu từ PDF"
+msgstr "Build slides from PDF"
+
+msgid "Elip"
+msgstr "Ellipse"
+
+msgid "GHI CHÚ"
+msgstr "NOTES"
+
+msgid "GIAO DIỆN"
+msgstr "THEME"
+
+msgid "GIẤY PHÉP"
+msgstr "LICENSES"
+
+msgid "Ghi chú"
+msgstr "Notes"
+
+msgid "Giao diện"
+msgstr "Theme"
+
+msgid "Giao diện: Sáng"
+msgstr "Theme: Light"
+
+msgid "Giao diện: Tương phản"
+msgstr "Theme: High contrast"
+
+msgid "Giao diện: Tối"
+msgstr "Theme: Dark"
+
+msgid "Giảm cỡ chữ"
+msgstr "Decrease font size"
+
+msgid "Giảm vòm mây"
+msgstr "Smaller cloud bumps"
+
+msgid "Giảm độ dày"
+msgstr "Decrease thickness"
+
+msgid "Giảm độ mờ"
+msgstr "Decrease opacity"
+
+msgid "Giấy phép đầy đủ trong thư mục cài đặt"
+msgstr "Full licenses are in the install folder"
+
+msgid "Gói USB cho TV…"
+msgstr "Pack USB for TV…"
+
+msgid "Gạch"
+msgstr "Dash"
+
+msgid "Hoàn tác"
+msgstr "Undo"
+
+msgid "Hoàn tác · Ctrl+Z"
+msgstr "Undo · Ctrl+Z"
+
+msgid "Hết trang trình chiếu"
+msgstr "End of slideshow"
+
+msgid "Hủy"
+msgstr "Cancel"
+
+msgid "KHỔ"
+msgstr "SIZE"
+
+msgid "Khi chiếu, trang PDF trôi và phóng nhẹ."
+msgstr "While presenting, the PDF page drifts and zooms slowly."
+
+msgid "Khung"
+msgstr "Frame"
+
+msgid "Khôi phục"
+msgstr "Restore"
+
+msgid "Khôi phục bản nháp?"
+msgstr "Restore draft?"
+
+msgid "Khôi phục thất bại: {}"
+msgstr "Restore failed: {}"
+
+msgid "Không có ghi chú cho trang này"
+msgstr "No notes for this slide"
+
+msgid "Không gộp được hồ sơ — chỉ mở tệp đầu"
+msgstr "Couldn't merge the files — opened only the first"
+
+msgid "Không lưu"
+msgstr "Don't save"
+
+msgid "Không mở được tệp"
+msgstr "Can't open file"
+
+msgid "Không mở được tệp này"
+msgstr "Can't open this file"
+
+msgid "Khối 3D"
+msgstr "3D cube"
+
+msgid "Kiểu nét"
+msgstr "Style"
+
+msgid "Kéo trang PDF vào đây để dựng trang trình chiếu"
+msgstr "Drag a PDF page here to build a slide"
+
+msgid "Kéo: di chuyển"
+msgstr "Drag: move"
+
+msgid "Lia máy"
+msgstr "Pan"
+
+msgid "Lia máy Ken Burns"
+msgstr "Ken Burns pan"
+
+msgid "Lia máy · hiệu ứng Ken Burns"
+msgstr "Pan · Ken Burns effect"
+
+msgid "Liền"
+msgstr "Solid"
+
+msgid "Lên trên"
+msgstr "Bring forward"
+
+msgid "Lăn chuột: thu phóng"
+msgstr "Scroll: zoom"
+
+msgid "Lưu"
+msgstr "Save"
+
+msgid "Lưu dự án"
+msgstr "Save project"
+
+msgid "Lưu dự án…"
+msgstr "Save project…"
+
+msgid "Lưu thay đổi?"
+msgstr "Save changes?"
+
+msgid "Lưu thành .pdfsl để mở lại trong TorSlides"
+msgstr "Save as .pdfsl to reopen in TorSlides"
+
+msgid "MÀU CHỮ"
+msgstr "TEXT COLOR"
+
+msgid "MÀU GIẤY"
+msgstr "PAPER COLOR"
+
+msgid "MÀU NÉT"
+msgstr "STROKE COLOR"
+
+msgid "Màu nền"
+msgstr "Fill color"
+
+msgid "Màu nền = màu nét"
+msgstr "Fill = stroke color"
+
+msgid "Máy chiếu yếu, nhìn xa"
+msgstr "Dim projector, far viewing"
+
+msgid "Mây"
+msgstr "Cloud"
+
+msgid "Mũi tên"
+msgstr "Arrow"
+
+msgid "Mặc định, phòng sáng"
+msgstr "Default, bright room"
+
+msgid "Mỗi trang chiếu một trang PDF, giữ nét vector"
+msgstr "One PDF page per slide, vector lines preserved"
+
+msgid "Mỗi trang chiếu một ảnh, đúng độ phân giải"
+msgstr "One image per slide, at full resolution"
+
+msgid "Mờ dần"
+msgstr "Fade"
+
+msgid "Mở PDF"
+msgstr "Open PDF"
+
+msgid "Mở PDF…"
+msgstr "Open PDF…"
+
+msgid "Mở dự án hoặc PDF"
+msgstr "Open project or PDF"
+
+msgid "Mở dự án…"
+msgstr "Open project…"
+
+msgid "Mở một tệp PDF để bắt đầu"
+msgstr "Open a PDF to get started"
+
+msgid "Mở thất bại"
+msgstr "Open failed"
+
+msgid "Mở thất bại: {}"
+msgstr "Open failed: {}"
+
+msgid "Mở tệp khác"
+msgstr "Open another file"
+
+msgid "Mở {} ở cửa sổ mới — nháp cũ chưa cất được: {}"
+msgstr "Opening {} in a new window — old draft couldn't be kept: {}"
+
+msgid "Nháp cũ chưa cất được: {}"
+msgstr "Old draft couldn't be kept: {}"
+
+msgid "Nháp cũ được giữ lại: {}"
+msgstr "Old draft kept: {}"
+
+msgid "Nhân bản"
+msgstr "Duplicate"
+
+msgid "Nhân đôi"
+msgstr "Duplicate"
+
+msgid "NÉT · MÀU"
+msgstr "STROKE · COLOR"
+
+msgid "Nét"
+msgstr "Stroke"
+
+msgid "Nét & màu"
+msgstr "Stroke & color"
+
+msgid "NỀN TẢNG"
+msgstr "PLATFORM"
+
+msgid "Nền"
+msgstr "Fill"
+
+msgid "Nền bật/tắt"
+msgstr "Fill on/off"
+
+msgid "Nội dung chữ…"
+msgstr "Text content…"
+
+msgid "Nội dung ghi chú…"
+msgstr "Note content…"
+
+msgid "OFL 1.1 · ISC · BSD · Slint (miễn phí bản quyền)"
+msgstr "OFL 1.1 · ISC · BSD · Slint (royalty-free)"
+
+msgid "PHIÊN BẢN"
+msgstr "VERSION"
+
+msgid "PHÍM TẮT"
+msgstr "SHORTCUTS"
+
+msgid "PHÔNG CHỮ"
+msgstr "FONTS"
+
+msgid "Phiên trước kết thúc đột ngột.\nKhôi phục bản nháp chưa lưu?"
+msgstr "The previous session ended unexpectedly.\nRestore the unsaved draft?"
+
+msgid "Phòng họp tối, đỡ chói"
+msgstr "Dark meeting room, less glare"
+
+msgid "Slide này chưa có trang PDF"
+msgstr "No PDF pages on this slide yet"
+
+msgid "Sáng"
+msgstr "Light"
+
+msgid "THAO TÁC"
+msgstr "ACTIONS"
+
+msgid "THỜI GIAN"
+msgstr "TIME"
+
+msgid "TRANG"
+msgstr "SLIDES"
+
+msgid "TRANG CHỦ"
+msgstr "WEBSITE"
+
+msgid "TRANG HIỆN TẠI"
+msgstr "CURRENT SLIDE"
+
+msgid "TRANG KẾ TIẾP"
+msgstr "NEXT SLIDE"
+
+msgid "TRANG PDF"
+msgstr "PDF PAGES"
+
+msgid "TRANG PDF {}"
+msgstr "PDF PAGE {}"
+
+msgid "TRÌNH CHIẾU"
+msgstr "PRESENT"
+
+msgid "Thoát"
+msgstr "Exit"
+
+msgid "Thu phóng"
+msgstr "Zoom"
+
+msgid "Thuộc tính"
+msgstr "Properties"
+
+msgid "Thêm trang PDF"
+msgstr "Add PDF page"
+
+msgid "Thêm trang trình chiếu"
+msgstr "Add slide"
+
+msgid "Thêm vào trang"
+msgstr "Add to slide"
+
+msgid "Tiếng Anh"
+msgstr "English"
+
+msgid "Tiếng Việt"
+msgstr "Vietnamese"
+
+msgid "TorSlides chưa mở được PDF có mật khẩu. Hãy mở bản đã gỡ mật khẩu."
+msgstr "TorSlides can't open password-protected PDFs yet. Open an unlocked copy."
+
+msgid "TorSlides — Trình chiếu"
+msgstr "TorSlides — Presenter"
+
+msgid "Trang PDF {}"
+msgstr "PDF page {}"
+
+msgid "Trang lớn cần vài giây"
+msgstr "Large PDF pages take a few seconds"
+
+msgid "Trang sau"
+msgstr "Next slide"
+
+msgid "Trang {}"
+msgstr "Slide {}"
+
+msgid "Trang {} · {}"
+msgstr "Page {} · {}"
+
+msgid "Trang {} · {} {}"
+msgstr "Page {} · {} {}"
+
+msgid "Trình chiếu"
+msgstr "Present"
+
+msgid "Trượt"
+msgstr "Slide"
+
+msgid "Tô sáng"
+msgstr "Highlight"
+
+msgid "Tăng cỡ chữ"
+msgstr "Increase font size"
+
+msgid "Tăng vòm mây"
+msgstr "Larger cloud bumps"
+
+msgid "Tăng độ dày"
+msgstr "Increase thickness"
+
+msgid "Tăng độ mờ"
+msgstr "Increase opacity"
+
+msgid "Tương phản cao"
+msgstr "High contrast"
+
+msgid "Tẩy"
+msgstr "Eraser"
+
+msgid "Tắt"
+msgstr "Off"
+
+msgid "Tệp"
+msgstr "File"
+
+msgid "Tệp .pdfsl đã lưu, hoặc một tệp PDF mới"
+msgstr "A saved .pdfsl file, or a new PDF"
+
+msgid "Tệp có thể bị hỏng hoặc không phải PDF / .pdfsl. Hãy mở tệp khác."
+msgstr "The file may be damaged or is not a PDF / .pdfsl. Open another file."
+
+msgid "Tệp khổ lớn có thể mất vài giây."
+msgstr "Large files can take a few seconds."
+
+msgid "Tệp đặt mật khẩu"
+msgstr "Password-protected file"
+
+msgid "TỈ LỆ XEM"
+msgstr "ZOOM"
+
+msgid "Tối"
+msgstr "Dark"
+
+msgid "Tự chọn…"
+msgstr "Custom…"
+
+msgid "Video MP4"
+msgstr "MP4 video"
+
+msgid "Video MP4 cho TV (H.264)…"
+msgstr "MP4 video for TV (H.264)…"
+
+msgid "VÙNG AN TOÀN · {} × {} px"
+msgstr "SAFE AREA · {} × {} px"
+
+msgid "Vòm mây"
+msgstr "Bumps"
+
+msgid "Vừa khung"
+msgstr "Fit"
+
+msgid "XUẤT BẢN"
+msgstr "EXPORT"
+
+msgid "Xoá"
+msgstr "Delete"
+
+msgid "Xoá hết"
+msgstr "Clear all"
+
+msgid "Xoá hết đánh dấu · trang này"
+msgstr "Clear all marks · this slide"
+
+msgid "Xuất"
+msgstr "Export"
+
+msgid "Xuất tệp PDF"
+msgstr "Export PDF"
+
+msgid "Xuất tệp PDF…"
+msgstr "Export PDF…"
+
+msgid "Xuất video MP4 cho TV"
+msgstr "Export MP4 video for TV"
+
+msgid "Xuất ảnh PNG / JPEG…"
+msgstr "Export PNG / JPEG images…"
+
+msgid "Xuống dưới"
+msgstr "Send backward"
+
+msgid "chưa có PDF nguồn"
+msgstr "no source PDF"
+
+msgid "chưa cắt"
+msgstr "not cropped"
+
+msgid "chỉ 1 lớp"
+msgstr "only 1 layer"
+
+msgid "cần ≥ 2 lớp"
+msgstr "needs ≥ 2 layers"
+
+msgid "không có quyền ghi ở đó"
+msgstr "no permission to write there"
+
+msgid "không cất được nháp cũ"
+msgstr "couldn't keep the old draft"
+
+msgid "không dựng được video"
+msgstr "couldn't build the video"
+
+msgid "không ghi được tệp"
+msgstr "couldn't write the file"
+
+msgid "không thấy thư mục đích"
+msgstr "destination folder not found"
+
+msgid "không đọc được nháp"
+msgstr "couldn't read the draft"
+
+msgid "không đọc được tệp"
+msgstr "couldn't read the file"
+
+msgid "nhiều khổ"
+msgstr "multiple sizes"
+
+msgid "quá nhiều nháp cũ cạnh PDF"
+msgstr "too many old drafts next to the PDF"
+
+msgid "thư mục tạm TorSlides-autosave"
+msgstr "temp folder TorSlides-autosave"
+
+msgid "trang PDF"
+msgstr "PDF page"
+
+msgid "trống"
+msgstr "empty"
+
+msgid "tệp không hợp lệ"
+msgstr "invalid file"
+
+msgid "tệp mới hơn phiên bản app này"
+msgstr "file is newer than this app"
+
+msgid "tệp đang mở ở app khác"
+msgstr "file is open in another app"
+
+msgid "{} (nháp cũ {}).pdfsl"
+msgstr "{} (old draft {}).pdfsl"
+
+msgid "{} (nháp cũ).pdfsl"
+msgstr "{} (old draft).pdfsl"
+
+msgid "{} (trình chiếu).pdf"
+msgstr "{} (slides).pdf"
+
+msgid "{} thất bại: {}"
+msgstr "{} failed: {}"
+
+msgid "{} trang PDF"
+msgstr "PDF pages: {}"
+
+msgid "{} × {} · tuỳ"
+msgstr "{} × {} · custom"
+
+msgid "{} đánh dấu"
+msgstr "Marks: {}"
+
+msgid "· TRÊN TRANG NÀY"
+msgstr "· ON THIS SLIDE"
+
+msgid "Áp dụng"
+msgstr "Apply"
+
+msgid "ĐANG CHỌN"
+msgstr "SELECTED"
+
+msgid "ĐANG DỰNG TRANG PDF"
+msgstr "BUILDING PDF PAGE"
+
+msgid "Đang mở hồ sơ…"
+msgstr "Opening project…"
+
+msgid "Đang mở trang PDF…"
+msgstr "Opening PDF page…"
+
+msgid "Đang mở ở cửa sổ khác — không ghi nháp"
+msgstr "Open in another window — draft not saved"
+
+msgid "Đang mở…"
+msgstr "Opening…"
+
+msgid "Đang sửa dở — nháp cũ cất cạnh PDF"
+msgstr "Editing — old draft kept next to the PDF"
+
+msgid "Đang sửa dở — nháp cũ ở thư mục tạm"
+msgstr "Editing — old draft kept in the temp folder"
+
+msgid "Đang xuất MP4…"
+msgstr "Exporting MP4…"
+
+msgid "Đang xuất MP4… dựng slide {}/{}"
+msgstr "Exporting MP4… building slide {}/{}"
+
+msgid "Đang xuất MP4… {}% (khung {}/{})"
+msgstr "Exporting MP4… {}% (frame {}/{})"
+
+msgid "Đang xuất PDF…"
+msgstr "Exporting PDF…"
+
+msgid "Đang xuất {}… 0%"
+msgstr "Exporting {}… 0%"
+
+msgid "Đang xuất {}… {}%"
+msgstr "Exporting {}… {}%"
+
+msgid "Đang xuất — đợi xong rồi xuất tiếp"
+msgstr "Export in progress — wait for it to finish"
+
+msgid "ĐÁNH DẤU"
+msgstr "MARKS"
+
+msgid "Đã khôi phục bản nháp — nhớ Lưu dự án"
+msgstr "Draft restored — remember to save the project"
+
+msgid "Đã lưu → {}"
+msgstr "Saved → {}"
+
+msgid "Đã mở {}"
+msgstr "Opened {}"
+
+msgid "Đã mở {} trong cửa sổ mới"
+msgstr "Opened {} in a new window"
+
+msgid "Đã mở {} trong cửa sổ mới — giữ nháp cũ: {}"
+msgstr "Opened {} in a new window — old draft kept: {}"
+
+msgid "Đã mở {} — giữ nháp cũ: {}"
+msgstr "Opened {} — old draft kept: {}"
+
+msgid "Đã xuất MP4 ({} khung) → {}"
+msgstr "Exported MP4 ({} frames) → {}"
+
+msgid "Đã xuất PDF → {}"
+msgstr "Exported PDF → {}"
+
+msgid "Đã xuất {} slide → {}"
+msgstr "Exported {} slide(s) → {}"
+
+msgid "Đóng"
+msgstr "Close"
+
+msgid "Đường"
+msgstr "Line"
+
+msgid "Đậm"
+msgstr "Bold"
+
+msgid "Đặt lại"
+msgstr "Reset"
+
+msgid "Đặt lại cắt"
+msgstr "Reset crop"
+
+msgid "Đặt trang PDF"
+msgstr "Place PDF page"
+
+msgid "Đặt trang PDF vào slide"
+msgstr "Place PDF page on slide"
+
+msgid "Đặt trang PDF đầu tiên"
+msgstr "Place the first PDF page"
+
+msgid "Để sau"
+msgstr "Later"
+
+msgid "Độ dày"
+msgstr "Width"
+
+msgid "Độ mờ"
+msgstr "Opacity"
+
+msgid "Độ phân giải tuỳ chọn"
+msgstr "Custom resolution"
+
+msgid "đóng"
+msgstr "close"
+
+msgid "Ảnh 01.jpg, 02.jpg… — cắm vào TV là chiếu"
+msgstr "Images 01.jpg, 02.jpg… — plug into a TV and play"
+
+msgid "ổ đĩa đầy"
+msgstr "disk full"

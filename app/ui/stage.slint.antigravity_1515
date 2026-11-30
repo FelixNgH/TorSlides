@@ -1,0 +1,345 @@
+import { Theme, App, Nav, Sel, PageItem } from "common.slint";
+
+// Một trang PDF đặt trên slide. Toạ độ %, crop theo tỉ lệ trang gốc.
+// TƯƠNG TÁC = MỘT TouchArea-router duy nhất phủ item + 12px:
+// Định tuyến chính xác theo pressed-x/y lúc down và mouse-x/y lúc moved.
+component PageItemView inherits Rectangle {
+    in property <PageItem> it;
+    in property <length> cv-w;
+    in property <length> cv-h;
+
+    property <float> vw: max(0.05, 1.0 - it.cl - it.cr);
+    property <float> vh: max(0.05, 1.0 - it.ct - it.cb);
+    property <bool> selected: App.sel-id == it.id;
+
+    x: it.x / 100.0 * cv-w;
+    y: it.y / 100.0 * cv-h;
+    width: it.w / 100.0 * cv-w;
+    height: self.width / max(it.aspect, 0.1);
+    background: white;
+    border-width: selected ? 2px : 1px;
+    border-color: selected ? Theme.accent : #D5D8DC;
+    drop-shadow-color: selected ? rgba(0, 0, 0, 0.25) : transparent;
+    drop-shadow-blur: 30px;
+    drop-shadow-offset-y: 10px;
+
+    // vùng vẽ ảnh (clip riêng để tay nắm ngoài biên không bị cắt)
+    Rectangle {
+        width: 100%;
+        height: 100%;
+        clip: true;
+        Image {
+            // ảnh full-page: rộng/vw, offset âm theo crop -> đúng vùng crop, không phóng ảnh nhỏ
+            x: -it.cl / vw * parent.width;
+            y: -it.ct / vh * parent.height;
+            width: parent.width / vw;
+            height: parent.height / vh;
+            source: it.img;
+            image-rendering: smooth;
+        }
+    }
+
+    // ---- tay nắm co giãn 4 góc (CHỈ hình ảnh — input do router lo)
+    Rectangle {
+        visible: selected && App.sel-mode == "scale";
+        background: transparent;
+        width: 100%;
+        height: 100%;
+        Rectangle { x: -8px; y: -8px; width: 16px; height: 16px; background: white;
+            border-width: 2px; border-color: Theme.accent; border-radius: 3px; }
+        Rectangle { x: parent.width - 8px; y: -8px; width: 16px; height: 16px; background: white;
+            border-width: 2px; border-color: Theme.accent; border-radius: 3px; }
+        Rectangle { x: -8px; y: parent.height - 8px; width: 16px; height: 16px; background: white;
+            border-width: 2px; border-color: Theme.accent; border-radius: 3px; }
+        Rectangle { x: parent.width - 8px; y: parent.height - 8px; width: 16px; height: 16px; background: white;
+            border-width: 2px; border-color: Theme.accent; border-radius: 3px; }
+    }
+
+    // ---- tay nắm crop 4 cạnh + 4 góc (CHỈ hình ảnh — input do router lo)
+    Rectangle {
+        visible: selected && App.sel-mode == "crop";
+        background: transparent;
+        width: 100%;
+        height: 100%;
+        Rectangle { x: -5px; y: parent.height * 0.3; width: 10px; height: parent.height * 0.4;
+            background: Theme.accent; border-radius: 5px; }
+        Rectangle { x: parent.width - 5px; y: parent.height * 0.3; width: 10px; height: parent.height * 0.4;
+            background: Theme.accent; border-radius: 5px; }
+        Rectangle { x: parent.width * 0.3; y: -5px; width: parent.width * 0.4; height: 10px;
+            background: Theme.accent; border-radius: 5px; }
+        Rectangle { x: parent.width * 0.3; y: parent.height - 5px; width: parent.width * 0.4; height: 10px;
+            background: Theme.accent; border-radius: 5px; }
+        Rectangle { x: -6px; y: -6px; width: 12px; height: 12px; background: Theme.accent; border-radius: 5px; }
+        Rectangle { x: parent.width - 6px; y: -6px; width: 12px; height: 12px; background: Theme.accent; border-radius: 5px; }
+        Rectangle { x: -6px; y: parent.height - 6px; width: 12px; height: 12px; background: Theme.accent; border-radius: 5px; }
+        Rectangle { x: parent.width - 6px; y: parent.height - 6px; width: 12px; height: 12px; background: Theme.accent; border-radius: 5px; }
+    }
+
+    // ================= ROUTER: toàn bộ input của item =================
+    router := TouchArea {
+        // phủ frame + 12px mỗi phía để bắt cả nửa ngoài của tay nắm
+        x: -12px;
+        y: -12px;
+        width: parent.width + 24px;
+        height: parent.height + 24px;
+
+        pointer-event(e) => {
+            if (e.kind == PointerEventKind.down) {
+                App.sel-id = it.id;
+                Sel.id = it.id;
+                Sel.lx = self.pressed-x;
+                Sel.ly = self.pressed-y;
+                Sel.x0 = it.x;
+                Sel.y0 = it.y;
+                Sel.w0 = it.w;
+                Sel.aspect0 = it.aspect;
+                // toạ độ khung = toạ độ router - 12px
+                let fx = self.pressed-x - 12px;
+                let fy = self.pressed-y - 12px;
+                if (App.sel-mode == "crop") {
+                    // vùng biên 18px quanh mép
+                    let he = fx < 18px ? 0 : fx > parent.width - 18px ? 1 : -1;
+                    let ve = fy < 18px ? 2 : fy > parent.height - 18px ? 3 : -1;
+                    Sel.gesture = he == -1 ? ve
+                        : ve == -1 ? he
+                        : he == 0 ? (ve == 2 ? 4 : 6)
+                        : (ve == 2 ? 5 : 7);
+                    if (Sel.gesture == -1) {
+                        Sel.gesture = 9;  // kéo thân = di chuyển
+                    }
+                } else if ((fx < 20px || fx > parent.width - 20px)
+                    && (fy < 20px || fy > parent.height - 20px)) {
+                    Sel.gesture = 8;  // scale góc (giữ tỉ lệ; Shift = tự do)
+                } else {
+                    Sel.gesture = 9;  // kéo di chuyển
+                }
+                debug("[ROUTER-PRESS] id=" + it.id + " mode=" + App.sel-mode + " gesture=" + Sel.gesture + " fx=" + (fx / 1px) + " fy=" + (fy / 1px) + " pw=" + (parent.width / 1px) + " ph=" + (parent.height / 1px) + " cl=" + it.cl + " cr=" + it.cr + " ct=" + it.ct + " cb=" + it.cb);
+                App.gesture-begin(it.id);
+            }
+            if (e.kind == PointerEventKind.up || e.kind == PointerEventKind.cancel) {
+                App.gesture-end();
+                Sel.gesture = -1;
+            }
+        }
+        moved => {
+            if (Sel.id == it.id && Sel.gesture >= 0) {
+                let dxp = (self.mouse-x - Sel.lx) / 1px / (cv-w / 1px) * 100.0;
+                let dyp = (self.mouse-y - Sel.ly) / 1px / (cv-h / 1px) * 100.0;
+                if (Sel.gesture == 9) {
+                    // tuyệt đối: gốc lúc nhấn + quãng đường chuột; router trôi theo
+                    // it.x/it.y nên công thức tự bù => hội tụ đúng vị trí chuột
+                    App.item-move-at(it.id, it.x + dxp, it.y + dyp);
+                } else if (Sel.gesture == 8) {
+                    if (App.shift-key) {
+                        let dyq = (self.mouse-y - Sel.ly) / 1px / (cv-h / 1px) * 100.0;
+                        let hd = (it.w / it.aspect - Sel.w0 / Sel.aspect0) * (cv-w / cv-h);
+                        App.item-scale-free(it.id, max(6.0, it.w + dxp),
+                            max(0.2, Sel.aspect0 + (dyq + hd) * 0.02));
+                    } else {
+                        App.item-scale(it.id, max(6.0, it.w + dxp));
+                    }
+                } else {
+                    // crop: dxp/dyp = delta từ điểm nhấn (đúng kỳ vọng base=snapshot ở Rust).
+                    // Router trôi theo it.x/it.y (KHÔNG theo w/h) -> chỉ bù cạnh trái/trên.
+                    let bdx = Sel.gesture == 0 || Sel.gesture == 4 || Sel.gesture == 6
+                        ? (it.x - Sel.x0) : 0.0;
+                    let bdy = Sel.gesture == 2 || Sel.gesture == 4 || Sel.gesture == 5
+                        ? (it.y - Sel.y0) : 0.0;
+                    App.item-crop-delta(it.id, Sel.gesture, dxp + bdx, dyp + bdy);
+                }
+            }
+        }
+        // con trỏ theo vùng (mouse-x/y cập nhật khi hover)
+        mouse-cursor: {
+            let fx = self.mouse-x - 12px;
+            let fy = self.mouse-y - 12px;
+            if (App.sel-mode == "crop") {
+                (fx < 18px || fx > parent.width - 18px) && (fy < 18px || fy > parent.height - 18px)
+                    ? nwse-resize
+                    : fx < 18px || fx > parent.width - 18px ? ew-resize
+                    : fy < 18px || fy > parent.height - 18px ? ns-resize
+                    : move;
+            } else {
+                (fx < 20px || fx > parent.width - 20px) && (fy < 20px || fy > parent.height - 20px)
+                    ? nwse-resize
+                    : move;
+            }
+        }
+    }
+}
+
+// Một "lớp" slide dùng cho chuyển cảnh (parity của Nav.flip)
+component SlideLayer inherits Rectangle {
+    in property <int> layer-parity;
+    in property <[PageItem]> items;
+    in property <length> cv-w;
+    in property <length> cv-h;
+
+    property <bool> active: Nav.parity == layer-parity;
+    background: white;
+    opacity: active ? 1.0 : 0.0;
+    animate opacity { duration: App.transition == "fade" ? 550ms : 600ms; }
+    x: App.transition == "slide" ? (active ? 0px : Nav.dir * (cv-w * 0.09)) : 0px;
+    animate x { duration: 600ms; }
+
+    for it in items : PageItemView {
+        it: it;
+        cv-w: cv-w;
+        cv-h: cv-h;
+    }
+}
+
+export component Stage inherits Rectangle {
+    in property <length> win-h; // chiều cao cửa sổ (root truyền vào)
+    property <float> aspect: App.res-w * 1.0 / App.res-h;
+    property <length> pad: App.present ? 0px : 24px;
+    property <length> avail-w: self.width - 2 * pad;
+    property <length> avail-h: self.height - 2 * pad;
+    // mockup.dc.html 397: fit = min(100%, (100vh - 330px) * A) — canvas bị chặn theo
+    // chiều cao CỬA SỔ (330 = header 187 + footer 1 hàng 58 + 2*pad 48 + viền…), không
+    // phụ thuộc chiều cao stage -> không đổi khi footer gập 1/2 hàng
+    out property <length> cv-w: min(avail-w, (win-h - (App.present ? 0px : 330px)) * aspect);
+    out property <length> cv-h: cv-w / aspect;
+    out property <length> cv-x: (self.width - cv-w) / 2;
+    out property <length> cv-y: (self.height - cv-h) / 2;
+    out property <length> dz-w: cv-w;
+    out property <length> dz-h: cv-h;
+
+    cv := Rectangle {
+        x: root.cv-x;
+        y: root.cv-y;
+        width: root.cv-w;
+        height: root.cv-h;
+        background: white;
+        border-radius: App.present ? 0px : 4px;
+        clip: true;
+        drop-shadow-color: rgba(0, 0, 0, 0.55);
+        drop-shadow-blur: 70px;
+        drop-shadow-offset-y: 24px;
+
+        // bấm vùng trống -> bỏ chọn (nằm DƯỚI các item)
+        if (!App.present) : TouchArea {
+            clicked => { debug("CANVAS-DESELECT"); App.sel-id = -1; }
+        }
+
+        SlideLayer {
+            layer-parity: 0;
+            items: Nav.parity == 0 ? App.cur-items : App.prev-items;
+            cv-w: root.cv-w;
+            cv-h: root.cv-h;
+        }
+        SlideLayer {
+            layer-parity: 1;
+            items: Nav.parity == 1 ? App.cur-items : App.prev-items;
+            cv-w: root.cv-w;
+            cv-h: root.cv-h;
+        }
+
+        // Present: bấm chuột trái = slide sau
+        if (App.present) : TouchArea {
+            clicked => { Nav.go(Nav.cur + 1, 1); }
+        }
+
+        if (App.cur-items.length == 0 && !App.present) : Text {
+            text: "Drag a PDF page from the top bar and drop it here";
+            color: #8A9099;
+            font-size: 18px;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            width: 100%;
+            height: 100%;
+        }
+    }
+
+    // ---- thẻ thông tin trang đang hover (góc dưới-trái vùng giữa, kiểu mockup)
+    if (App.hover-index >= 0 && !App.present) : Rectangle {
+        x: 24px;
+        y: parent.height - 112px;
+        width: 300px;
+        height: 92px;
+        background: transparent;
+        Rectangle {
+            x: -10px; y: -6px;
+            width: parent.width + 20px;
+            height: parent.height + 12px;
+            border-radius: 10px;
+            background: rgba(11, 12, 14, 0.45);
+        }
+        Text {
+            text: App.hover-code;
+            font-size: 44px;
+            font-weight: 700;
+            color: white;
+        }
+        Text {
+            y: 50px;
+            text: App.hover-title == "" ? "Page " + (App.hover-index + 1) : App.hover-title;
+            font-size: 18px;
+            color: #DADDE1;
+        }
+        Text {
+            y: 74px;
+            text: "Page " + (App.hover-index + 1) + " of " + App.page-count + " · drag to place";
+            font-size: 13px;
+            color: Theme.accent-soft;
+        }
+    }
+
+    // ---- chrome Present
+    if (App.present) : Rectangle {
+        x: parent.width - 190px;
+        y: 16px;
+        width: 174px;
+        height: 40px;
+        border-radius: 10px;
+        background: rgba(24, 27, 31, 0.7);
+        border-width: 1px;
+        border-color: Theme.border;
+        ta := TouchArea {
+            clicked => { App.set-present(false); }
+            mouse-cursor: pointer;
+        }
+        Text {
+            text: "Exit presentation (Esc)";
+            color: Theme.text;
+            font-size: 14px;
+        }
+    }
+
+    if (App.present) : Rectangle {
+        x: (parent.width - 210px) / 2;
+        y: parent.height - 66px;
+        width: 210px;
+        height: 48px;
+        border-radius: 24px;
+        background: rgba(24, 27, 31, 0.7);
+        border-width: 1px;
+        border-color: Theme.border;
+        HorizontalLayout {
+            padding-left: 8px;
+            padding-right: 8px;
+            alignment: center;
+            spacing: 4px;
+            TouchArea {
+                width: 36px;
+                height: 36px;
+                mouse-cursor: pointer;
+                clicked => { Nav.go(Nav.cur - 1, -1); }
+                Text { text: "<"; color: Theme.text; font-size: 20px; }
+            }
+            Text {
+                text: "Slide " + (Nav.cur + 1) + " / " + App.slide-count;
+                color: Theme.text;
+                font-size: 14px;
+                vertical-alignment: center;
+            }
+            TouchArea {
+                width: 36px;
+                height: 36px;
+                mouse-cursor: pointer;
+                clicked => { Nav.go(Nav.cur + 1, 1); }
+                Text { text: ">"; color: Theme.text; font-size: 20px; }
+            }
+        }
+    }
+}

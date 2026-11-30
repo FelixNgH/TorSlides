@@ -1,0 +1,42 @@
+[package]
+name = "torreader-slides"
+version.workspace = true
+edition.workspace = true
+build = "build.rs"
+
+[[bin]]
+name = "torreader-slides"
+path = "src/main.rs"
+
+[dependencies]
+fontdue = "0.9"
+# UX 25/10: build mặc định của renderer-skia kéo feature wgpu-30 (qua renderer-femtovg
+# của slint) ⇒ trên Windows Skia thử surface wgpu/Direct3D TRƯỚC, fail chậm (máy đo:
+# cửa sổ chỉ hiện sau 9,4–18,6 s; vào Present đứng 1,3 s) rồi mới rơi về software.
+# Chốt: skia + OpenGL (thử trước, tạo context nhanh), không có wgpu trong build;
+# fallback = softbuffer (software) nếu WGL hụt.
+slint = { version = "1.18", default-features = false, features = [
+    "std",
+    "backend-default",
+    "renderer-skia-opengl",
+    "renderer-software",
+    "accessibility",
+    "compat-1-2",
+    "raw-window-handle-06", # hộp thoại tệp rfd gắn làm con của cửa sổ chính
+    # UX A6 (Opus 25/10): bộ lọc sự kiện winit — bù vị trí khi bấm ngay sau khi con trỏ nhảy
+    "unstable-winit-030",
+] }
+# giữ fallback softbuffer của skia (feature mặc định của crate này không được bật
+# qua chuỗi feature của slint — phải khai trực tiếp)
+i-slint-renderer-skia = { version = "1.18", default-features = false, features = [
+    "opengl",
+    "softbuffer",
+] }
+tr-core = { path = "../crates/core" }
+tr-render = { path = "../crates/render" }
+tr-export = { path = "../crates/export" }
+rfd = "0.15"
+serde_json = "1"
+
+[build-dependencies]
+slint-build = "1.18"

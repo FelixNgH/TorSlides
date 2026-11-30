@@ -1,0 +1,513 @@
+import { Theme } from "theme.slint";
+export { Theme }
+
+// Nhãn vi mô MỘT giọng cho toàn app: mono VIẾT HOA, giãn chữ, màu micro.
+export component MicroLabel inherits Text {
+    font-family: Theme.font-mono;
+    font-size: Theme.micro-size;
+    font-weight: 600;
+    letter-spacing: Theme.micro-track;
+    color: Theme.micro;
+    vertical-alignment: center;
+}
+
+// vòng 27: MỘT luật hiển thị MÃ / TÊN bản vẽ ở mọi chỗ (dải phim, thẻ TRANG, thẻ rê, bảng ĐANG CHỌN).
+// Mã ngắn (P01, KT-01 ≤ 6 ký tự) = mono — số hiệu; TÊN TỆP dài (nguồn thư mục: "TO 8 mb lau 3 4") =
+// Be Vietnam Pro (mono chỉ cho số hiệu/số đo — v61 Tối: "tên in hoa mono lạc giọng"), IN HOA một kiểu
+// (tên tệp gốc hoa/thường lẫn lộn — v60 Sáng: "viết hoa không nhất quán trên cùng một dải").
+export component SheetCode inherits Text {
+    in property <string> code;
+    in property <length> size: 12px;
+    in property <bool> strong: false;
+    property <bool> is-name: root.code.character-count > 6;
+    // vòng 27 (v64 cả 2: "s0 mono P01, s2 sans TO 11 — cùng thành phần khác giọng"): MỘT phông cho mọi
+    // nhãn bản vẽ = Be Vietnam Pro IN HOA; mono chỉ cho số đo
+    text: root.code.to-uppercase();
+    font-family: Theme.font-body;
+    font-size: root.size;   // Opus v67: nhãn bản vẽ 12 px (trước 11)
+    font-weight: root.strong ? 600 : 500;
+    // vòng 27 (v65 Tối: "TO 9 MB LAU 15 BAN …" cắt): tên dài khít chữ (tracking 0) — mã ngắn giữ 0,3
+    letter-spacing: root.is-name ? 0px : 0.3px;
+    vertical-alignment: center;
+    overflow: elide;
+}
+
+// Lớp bắt click "bấm ra ngoài đóng menu" phủ trọn cha NHƯNG chừa một lỗ (cột công cụ): bấm nút trong lỗ chạy thẳng
+// (L46-03: menu mở + bấm Bút phải đổi công cụ ngay, không phải bấm hai lần). Lỗ (hx,hy,hw,hh) theo toạ độ của chính lớp này.
+export component DismissZones inherits Rectangle {
+    in property <length> hx;
+    in property <length> hy;
+    in property <length> hw;
+    in property <length> hh;
+    callback dismiss();
+    property <length> y0: max(0px, min(root.height, root.hy));
+    property <length> y1: max(root.y0, min(root.height, root.hy + root.hh));
+    property <length> x0: max(0px, min(root.width, root.hx));
+    property <length> x1: max(root.x0, min(root.width, root.hx + root.hw));
+    TouchArea { x: 0px; y: 0px; width: root.width; height: root.y0; clicked => { root.dismiss(); } }
+    TouchArea { x: 0px; y: root.y1; width: root.width; height: root.height - root.y1; clicked => { root.dismiss(); } }
+    TouchArea { x: 0px; y: root.y0; width: root.x0; height: root.y1 - root.y0; clicked => { root.dismiss(); } }
+    TouchArea { x: root.x1; y: root.y0; width: root.width - root.x1; height: root.y1 - root.y0; clicked => { root.dismiss(); } }
+}
+
+// Bề mặt nổi (menu, thẻ, thanh nổi): nền bg, viền line, bóng trung tính, hiện dần.
+export component Pop inherits Rectangle {
+    in property <length> radius: Theme.r-sm;
+    out property <bool> shown: false;
+    init => { self.shown = true; }
+    background: Theme.bg;
+    border-radius: radius;
+    border-width: Theme.hc ? 2px : 1px;
+    border-color: Theme.hc ? Theme.fg : Theme.line;
+    drop-shadow-color: Theme.pop-shadow;
+    drop-shadow-blur: 32px;
+    drop-shadow-offset-y: 12px;
+    opacity: shown ? 1.0 : 0.0;
+    animate opacity { duration: Theme.t-med; easing: ease-out; }
+}
+
+// Duyệt bàn phím: Tab tới nút, Enter/Space kích hoạt, vòng viền Theme.c-ring chỉ hiện khi focus bằng phím
+// (focus-on-click: false ⇒ bấm chuột không đổi focus). Phím khác nổi lên fs gốc (Ctrl+Z, Esc… vẫn chạy).
+export component KeyNav inherits FocusScope {
+    callback act();
+    callback esc();                    // Esc khi nút thuộc hộp thoại (hộp nằm ngoài fs nên Esc không nổi lên fs)
+    in property <length> radius: Theme.r-sm;
+    in property <bool> ok: true;       // thay cho `enabled` (enabled bị khoá theo kn-lock)
+    in property <bool> modal: false;   // nút của chính hộp thoại: luôn nhận focus
+    in property <bool> menu: false;    // mục menu: mũi tên Lên/Xuống = Shift+Tab/Tab trong vòng khoá của menu
+    in property <string> label;        // tên cho trình đọc màn hình / UIA (nút không có nhãn UIA thì công cụ quét không thấy)
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { root.act(); }
+    enabled: root.ok && (!App.kn-lock || root.modal);
+    focus-on-click: false;
+    key-pressed(e) => {
+        if (e.text == Key.Return || e.text == " ") { root.act(); return accept; }
+        if (e.text == Key.Escape && root.modal) { root.esc(); return accept; }
+        if (root.menu && e.text == Key.DownArrow) { App.kn-step(1); return accept; }
+        if (root.menu && e.text == Key.UpArrow) { App.kn-step(-1); return accept; }
+        reject
+    }
+    Rectangle {
+        width: 100%; height: 100%;
+        border-radius: root.radius;
+        border-width: root.has-focus ? 2px : 0px;
+        border-color: Theme.c-ring;
+    }
+    // Sáng: c-ring == c-btn ⇒ vòng focus chìm trên nút đặc xanh; vạch trắng lọt vào trong làm vòng thấy được (nút viền: trùng nền, vô hình)
+    if (root.has-focus && Theme.mode == 0) : Rectangle {
+        x: 2px; y: 2px; width: parent.width - 4px; height: parent.height - 4px;
+        border-radius: max(root.radius - 2px, 0px);
+        border-width: 2px;
+        border-color: #FFFFFF;
+    }
+}
+
+// Phím tắt dạng keycap mono (một giọng cho mọi gợi ý phím)
+export component KeyCap inherits Rectangle {
+    in property <string> text;
+    in property <bool> dark: false;   // trên HUD trình chiếu
+    in property <length> min-w: 0px;   // v82: phím ngắn (F5) cùng bề ngang phím dài (PgDn) trong một khối
+    height: 20px;
+    width: max(root.min-w, kc.preferred-width + 14px);
+    border-radius: 10px;   // pill (thang bo 20/14/pill — không bậc 6 lẻ)
+    border-width: 1px;
+    border-color: dark ? Theme.hud-line : Theme.tick;   // Opus v88: viền phím đọc được trên nền rail (trước: line ≈ nền)
+    background: dark ? #FFFFFF.with-alpha(0.06) : Theme.bg; // bb-ok: keycap trên kính HUD
+    kc := Text {
+        width: parent.width;
+        height: parent.height;
+        text: root.text;
+        font-family: Theme.font-mono;
+        font-size: 12px;
+        font-weight: 600;
+        color: dark ? Theme.hud-dim : Theme.fg2;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+}
+
+// Màu, trạng thái toàn cục và cấu trúc dữ liệu chia sẻ Rust <-> UI.
+// Toạ độ item theo % slide; aspect = tỉ lệ w/h của trang PDF gốc.
+
+export struct ThumbItem {
+    page: int,
+    img: image,
+    tag: int,
+    code: string,
+    title: string,
+}
+
+export struct PageItem {
+    id: int,
+    page: int,
+    x: float,      // % chiều rộng slide (góc trên-trái)
+    y: float,      // % chiều cao slide
+    w: float,      // % chiều rộng slide
+    aspect: float, // w/h HIỂN THỊ (đổi theo crop/scale tự do)
+    img: image,
+    tag: int,
+    cl: float,     // crop trái/phải/trên/dưới theo tỉ lệ trang gốc (0..0.8)
+    cr: float,
+    ct: float,
+    cb: float,
+    z: int,
+}
+
+export struct MarkItem {
+    id: int,
+    kind: string,       // pen|hi|line|arrow|rect|ellipse|cloud|text|note
+    path: string,       // lenh Path "M x y L ..." trong viewbox 100x100
+    x: float, y: float, w: float, h: float,  // bbox % canvas
+    vw: float, vh: float,   // viewbox PX (= kich thuoc element px, scale 1:1 khong meo)
+    color: color,
+    fill-color: color,
+    fill: bool,
+    opacity: float,
+    stroke-w: float,    // px
+    dash: int,          // 0 lien, 1 gach, 2 cham
+    arrows: int,        // 0/1/2
+    radius: float,      // cloud
+    text: string,
+    font-size: float,
+    bold: bool,
+    sel: bool,
+}
+
+export global App {
+    in-out property <[ThumbItem]> thumbs;
+    in-out property <string> file-name: "no file";
+    // L4-06: bật ~60 ms sau thu nhỏ → khôi phục để ép vẽ lại toàn cửa sổ (xem nudge_repaint)
+    in-out property <bool> repaint-nudge: false;
+    in-out property <int> page-count: 0;
+    // L33-1 (Z1 do Opus nghỉ): chuỗi khổ giấy THẬT từ sizes[0] do app/src tính
+    // ("A1 · 841 × 594 mm" / "A3 · 297 × 420 mm" / "nhiều khổ") — thay hằng cứng
+    in-out property <string> sheet-info: "";
+    in-out property <int> slide-count: 1;   // PHAI khop so slide that Rust khoi tao (1)
+    in-out property <int> cur-count: 0;     // so ban ve cua slide hien hanh (chip topbar)
+    in-out property <int> status-tick: 0;  // nhịp vẽ mientras toast hiện (idle wgpu ngừng present)
+    in-out property <[int]> pages-used;    // 1 = trang đang nằm trên slide hiện hành (viền thumbnail)
+    in-out property <int> frame-pct: 100; // % khung hiển thị = cv-w/res-w (label Vừa khung)
+    in-out property <[int]> tab-counts;
+    in-out property <[int]> tab-marks;   // số đánh dấu (Bút…) mỗi slide — chip tab "N đánh dấu"
+    in-out property <[PageItem]> cur-items;
+    in-out property <[PageItem]> prev-items;
+    in-out property <[PageItem]> warm-items;   // slide KẾ khi Present: vẽ ẩn 1 px để ảnh được chuyển/upload GPU TRƯỚC khi lật
+    // UX A4 (kéo trang 48 fps trên Windows): trong cử chỉ kéo/co giãn/cắt, hình học của bản vẽ
+    // đang thao tác đi qua live-it (live-id = id) thay vì set_row_data mỗi nhịp chuột — đổi row
+    // làm bẩn `it` ⇒ Skia chép + tải lại cả ảnh trang (~5 MB) lên GPU MỖI khung. Rust ghi row 1 lần
+    // khi nhả chuột (gesture-end) rồi trả live-id = -1. live-it.img bỏ trống (ảnh lấy từ row).
+    in-out property <int> live-id: -1;
+    in-out property <PageItem> live-it;
+    in-out property <int> hover-index: -1;
+    in-out property <string> transition: "slide";
+    in-out property <bool> present: false;
+    in-out property <bool> view-open: false;
+    // M4 §5: chrome Present (thanh lật slide + Exit) hiện khi di chuột, tự ẩn sau 2s
+    // (Rust poll GetCursorPos 150ms; thoát Present trả lại hiện)
+    in-out property <bool> chrome-show: true;
+    // M4: đồng hồ chuyển cảnh THỦ CÔNG. Slint `animate` không re-trigger đáng tin khi
+    // parity quay lại mục tiêu cũ (đo 21/10: flip đầu animate, flip 2+ swap tức thì)
+    // ⇒ Rust ghi tick-ms 16ms trong 700ms sau mỗi nav + khi Present; SlideLayer tự
+    // nội suy ph = (tick-ms − flip-tick)/600. Ghi property = cơ chế kéo render đã chứng minh (KB).
+    in-out property <int> tick-ms: 0;
+    // M8: overlay Cube (warp CPU) — Rust ghi 1 ảnh/ph trong 600ms sau flip khi
+    // transition == "cube"; cube-on = false khi ph đạt 1 (trả về 2 SlideLayer).
+    in-out property <bool> cube-on: false;
+    in-out property <image> cube-img;
+    // -10000: trước flip ĐẦU TIÊN ph phải = 1 (lớp hiện) — nếu 0 thì ph=0 ⇒ cả lớp
+    // slide opacity 0 (mark mới vẽ vô hình, item không bấm được — bug 21/10 tối)
+    in-out property <int> flip-tick: -10000;
+    in-out property <bool> show-fps: false;
+    in-out property <string> fps-text: "";
+    // probe cho bộ đếm fps: binding phụ thuộc animation-tick() -> đánh giá lại mỗi khung hình
+    // UX A4 (Opus 25/10): chỉ ép vẽ liên tục khi ĐANG thao tác (Rust bật probe-on theo sự kiện
+    // chuột/phím ≤ 250 ms, giữ chuột, Present). Rảnh thì không vẽ — như bản chạy thường (không --fps).
+    in-out property <bool> probe-on: true;
+    in-out property <float> probe-tick: probe-on ? animation-tick() / 1ms : -1;
+    in-out property <int> thumbs-done: 0;
+    in-out property <[float]> page-aspects;
+
+    // ---- M1: thẻ thông tin trang đang hover
+    in-out property <string> hover-code: "";
+    in-out property <string> hover-title: "";
+    // thẻ nổi nút chỉ-icon ở cột công cụ thấp (RackAct → app.slint)
+    in-out property <string> rack-tip: "";
+    in-out property <length> rack-tip-y: 0px;
+    in-out property <length> rack-tip-x: -1px; // <0 = ra mặt bàn bên phải cột công cụ; >=0 = đặt tại x này (nút chỉ-icon ở chân trang)
+
+    // ---- M1: Page viewer (nút ⤢)
+    in-out property <bool> viewer-open: false;
+    in-out property <int> viewer-page: 0;
+    in-out property <float> viewer-zoom: 1.0;
+    in-out property <length> viewer-px: 0px;
+    in-out property <length> viewer-py: 0px;
+    in-out property <image> viewer-img;
+    in-out property <string> viewer-title: "";
+    in-out property <float> viewer-aspect: 1.414;
+    // zoom sâu: ảnh VÙNG đang xem (tile 8K hoặc render lại từ PDF gốc) đặt chồng lên ảnh nền theo tỉ lệ 0..1 của tờ
+    in-out property <image> viewer-region-img;
+    in-out property <float> viewer-rx: 0.0;
+    in-out property <float> viewer-ry: 0.0;
+    in-out property <float> viewer-rw: 1.0;
+    in-out property <float> viewer-rh: 1.0;
+    // do slint đẩy sang Rust để chọn vùng cần dựng: bề rộng tờ khi hiển thị + cỡ vùng xem (px logic)
+    in-out property <length> viewer-disp-w: 0px;
+    in-out property <length> viewer-area-w: 0px;
+    in-out property <length> viewer-area-h: 0px;
+
+    // ---- M1: độ phân giải slide
+    in-out property <int> res-w: 1920;
+    in-out property <int> res-h: 1080;
+    in-out property <bool> custom-res-open: false;
+    in-out property <bool> about-open: false;
+    // L4-05: hộp hỏi Lưu / Không lưu / Hủy khi Mở dự án hoặc Đóng app lúc còn sửa chưa lưu
+    in-out property <string> confirm-kind: "";   // "" | "open" | "close" | "recover"
+    in-out property <int> kn-back: 0;            // menu mở bằng phím (1 Tệp, 2 Giao diện) ⇒ đóng menu trả focus về nút đó; 0 = về fs
+    in-out property <bool> kn-lock: false;       // hộp «Lưu thay đổi?» đang mở ⇒ Tab chỉ đi trong hộp (nút nền ngừng nhận focus)
+    callback confirm-answer(string);             // "save" | "discard" | "cancel" | "close-request" (cửa sổ bị yêu cầu đóng)
+    in-out property <string> app-version: "0.1.0";
+
+    // ---- M1: Ken Burns (bật/tắt; hiệu ứng thật ở M4) + menu Export
+    in-out property <bool> ken-burns: false;
+    in-out property <float> kb-scale: 1.0;  // M4: Ken Burns 1..1.07 ping-pong ~14s
+    in-out property <float> kb-dx: 0.0;     // drift nhe (% canvas)
+    in-out property <bool> export-open: false;
+
+    // ---- GIỐNG MẪU: công cụ markup đang chọn (cột trái), nền tone kiểu Kodi,
+    // select nào đang mở dropdown (0 = không, 1 = Transition, 2 = Resolution)
+    in-out property <string> tool: "select";
+    // ---- M3 markup: thuoc_tinh net dang vẽ + trang thai chon/bang properties
+    in-out property <color> mark-color: #E5484D; // bb-ok: mau markup la du lieu nguoi dung chon.
+    in-out property <float> mark-width: 3.0;   // 1..20 px
+    in-out property <float> mark-opacity: 1.0; // 0.1..1
+    in-out property <bool> mark-fill: false;
+    in-out property <color> mark-fill-color: #FFB224; // bb-ok: mau markup la du lieu nguoi dung chon.
+    in-out property <int> mark-dash: 0;        // 0 lien, 1 gach, 2 cham
+    in-out property <int> mark-arrows: 1;      // 0/1/2 dau mui ten
+    in-out property <float> mark-radius: 0.12; // cloud
+    in-out property <float> mark-font: 18.0;
+    in-out property <bool> mark-bold: true;
+    in-out property <int> msel-id: -1;         // markup dang chon (-1 = khong)
+    in-out property <int> mk-hover: -1;        // vòng 26 (chỉ UI): id đánh dấu đang rê ở danh sách cột trái ⇒ số hiệu trên slide sáng theo
+    // L27-2: loại của markup đang chọn (MarkView công bố) — bảng thuộc tính chỉ hiện hàng hợp loại
+    in-out property <string> msel-kind: "";
+    in-out property <bool> props-open: false;  // bang Properties
+    in-out property <float> laser-x: 50.0;     // % canvas (Present + laser)
+    in-out property <float> laser-y: 50.0;
+    in-out property <bool> drawing: false;     // dang keo ve
+    in-out property <bool> mdrag: false;       // dang keo markup da chon
+    in-out property <float> mdrag-x: 0.0;
+    in-out property <float> mdrag-y: 0.0;
+    in property <[MarkItem]> mark-model;
+    // M4: mark-model của slide TRƯỚC — marks thuộc slide nên phải fade/scale CÙNG
+    // SlideLayer khi chuyển cảnh (trước đây mark đổi model tức thì ⇒ nội dung đỏ
+    // biến mất ngay giữa transition — đo 21/10 "swap tức thì" với slide chỉ có mark)
+    in property <[MarkItem]> prev-mark-model;
+    in-out property <MarkItem> draft;
+    // hanh dong ve/chon/sua (Rust xu ly + undo chung)
+    callback mark-begin(int, float, float);    // (tool-index?, x%, y%) — tool doc tu App.tool
+    callback mark-move(float, float);
+    callback mark-end();
+    callback mark-erase(float, float);
+    callback mark-select(int);
+    callback mark-move-at(int, float, float);  // (id, x%, y%) vi tri con tro hien tai
+    callback mark-resize-at(int, float, float, float, float); // (id, dx%, dy%, anchor-x%, anchor-y%)
+    callback mark-apply-props(int);
+    callback mark-delete(int);
+    callback mark-dup(int);
+    callback mark-front(int);
+    callback mark-back(int);
+    callback mark-clear();
+    callback mark-text-set(int, string);
+    in-out property <string> props-text;   // text dang sua trong Properties
+    in-out property <string> hex-text: "";  // o nhap HEX trong Properties
+    callback mark-hex(string);              // do "#RRGGBB" -> mark-color
+    callback mark-begin-drag(int);         // bat dau keo markup (undo pending)
+    callback mark-end-drag();
+    in-out property <image> bg-img;
+    in-out property <int> select-open: 0;
+    callback tone-hint(int); // trang đang hover, -1 = lấy trang cuối của slide hiện tại
+    callback kn-step(int);      // mũi tên trong menu: Rust gửi Tab (+1) / Shift+Tab (-1) cho cửa sổ
+    in-out property <int> lang: 0;          // 0 = Tiếng Việt, 1 = English (Rust đặt lúc khởi động theo cài đặt/hệ thống)
+    callback lang-changed(int);           // người dùng chọn VI/EN ⇒ Rust đổi bảng chuỗi + lưu
+    callback mode-changed(int); // đổi chế độ giao dien (0 Sang, 1 Toi, 2 HC)
+
+    // ---- M5: file & export
+    callback file-open();               // Open .pdfsl…
+    callback open-pdfs();              // mở thêm PDF nguồn (nút "+ Thêm bản vẽ")
+    callback file-save();               // Save as .pdfsl
+    callback export-run(string);        // "pdf" | "img" | "usb"
+    in-out property <string> status-msg;   // thông báo ngắn (Saved/Exported…)
+
+    // ---- GIONG_MAU V3 A: probe bố cục — toạ độ 5 vùng (hdr/strip/rack/stage/ftr) + cỡ cửa sổ
+    // Rust đọc bằng Timer khi chạy --layout-probe để chứng minh DAO_DONG_MAX=0px
+    in-out property <length> probe-hdr-x;  in-out property <length> probe-hdr-y;
+    in-out property <length> probe-hdr-w;  in-out property <length> probe-hdr-h;
+    in-out property <length> probe-strip-x; in-out property <length> probe-strip-y;
+    in-out property <length> probe-strip-w; in-out property <length> probe-strip-h;
+    in-out property <length> probe-rack-x;  in-out property <length> probe-rack-y;
+    in-out property <length> probe-rack-w;  in-out property <length> probe-rack-h;
+    in-out property <length> probe-stage-x; in-out property <length> probe-stage-y;
+    in-out property <length> probe-stage-w; in-out property <length> probe-stage-h;
+    in-out property <length> probe-ftr-x;   in-out property <length> probe-ftr-y;
+    in-out property <length> probe-ftr-w;   in-out property <length> probe-ftr-h;
+    in-out property <length> probe-win-w;   in-out property <length> probe-win-h;
+
+    callback strip-scrolled(length);        // dải trang cuộn ⇒ app nạp thumbnail gần khung nhìn trước
+    callback stage-resized();               // khung slide đổi cỡ px ⇒ hộp Chữ (đo bằng px) phải dựng lại, nếu không chữ bị cắt «Slid…»
+    callback doc-opened();                  // PDF đã mở, Rust yêu cầu render thumbnails
+    callback place-page(int, float, float); // (page, x%, y%)
+    callback nav-applied(int, int);         // (cur, prev) — Rust đồng bộ model
+    callback add-slide();
+    // ---- M2: chọn & thao tác PlacedPage
+    in-out property <int> sel-id: -1;        // id item đang chọn (-1 = không)
+    in-out property <string> sel-mode: "scale"; // "scale" | "crop"
+    in-out property <bool> shift-key: false;
+
+    callback gesture-begin(int);             // bắt đầu gesture trên item id (lưu pending undo)
+    callback gesture-end();                  // thả: commit undo + re-render nếu crop/scale đổi
+    callback item-move(int, float, float);   // (id, dx%, dy%) di chuyển tương đối (phím mũi tên)
+    callback item-move-at(int, float, float); // (id, x%, y%) ĐẶT vị trí tuyệt đối — dùng cho kéo chuột
+    callback item-scale(int, float);         // (id, w%) giữ tỉ lệ
+    callback item-scale-free(int, float, float); // (id, w%, aspect) — Shift
+    callback item-crop-delta(int, int, float, float); // (id, cạnh 0L 1R 2T 3B, dx%, dy%)
+    callback item-delete(int);
+    callback item-duplicate(int);
+    callback item-front(int);
+    callback item-back(int);
+    callback item-reset-crop(int);
+    in-out property <bool> can-undo: false; // Rust đồng bộ từ History
+    callback undo();
+    callback redo();
+    callback gesture-cancel();               // Esc khi crop/gesture: trả trạng thái lúc nhấn, không ghi undo
+
+    callback present-changed(bool);          // Present bật/tắt — Rust gọi set_fullscreen
+    callback toggle-presenter();     // M7: bat/tat cua so Presenter view (Rust xu ly)
+    public function close-menus() { self.select-open = 0; self.export-open = false; self.view-open = false; }
+    public function set-present(b: bool) {
+        if (self.present == b) { return; }
+        if (b) { self.close-menus(); }   // menu mở + F5: menu không được trôi lên màn trình chiếu (và Esc đầu tiên không bị nó nuốt)
+        self.present = b;
+        self.present-changed(b);
+    }
+
+    callback viewer-opened(int);            // viewer vừa mở trang p — Rust đặt title + render
+    callback viewer-request();              // render lại trang viewer theo zoom hiện tại
+    callback viewer-request-soon();         // như trên nhưng đợi hết cử chỉ zoom (~220 ms): mỗi ảnh A1 lớn = 1 lần upload GPU đứng UI 50+ ms
+    callback res-changed(int, int);         // đổi độ phân giải — Rust re-render các item
+
+    public function begin-viewer(p: int) {
+        debug("begin-viewer", p);
+        self.viewer-page = p;
+        self.viewer-zoom = 1.0;
+        self.viewer-px = 0px;
+        self.viewer-py = 0px;
+        self.viewer-open = true;
+        self.viewer-opened(p);
+    }
+
+    public function close-viewer() {
+        self.viewer-open = false;
+    }
+
+    public function viewer-zoom-at(factor: float) {
+        self.viewer-zoom = max(0.5, min(64.0, self.viewer-zoom * factor));
+        self.viewer-request-soon();
+    }
+}
+
+export global Nav {
+    in-out property <int> cur: 0;
+    in-out property <int> prev: 0;
+    in-out property <int> flip: 0;
+    in-out property <int> dir: 1;
+    out property <int> parity: mod(self.flip, 2);
+
+    public function go(target: int, d: int) {
+        if (target == self.cur) { return; }
+        if (target < 0) { return; }
+        if (target >= App.slide-count) { return; }
+        self.dir = d;
+        self.prev = self.cur;
+        self.cur = target;
+        self.flip = self.flip + 1;
+        App.nav-applied(self.cur, self.prev);
+    }
+}
+
+// Trạng thái gesture chọn/kéo/scale trên item (originals lưu lúc nhấn).
+// lx/ly = toạ độ chuột LÚC NHẤN (không cập nhật trong moved) — delta tính tuyệt
+// đối từ điểm down; phần lệch do element trôi theo item được bù qua chính vị
+// trí model (it.x/it.w/…) nên target hội tụ, không bị triệt tiêu nữa.
+export global Sel {
+    in-out property <int> id: -1;
+    in-out property <int> page: -1;          // trang PDF của item đang chọn (nhãn bảng thao tác)
+    // UX A4: đang kéo/co/cắt THẬT (đã có nhịp chuột, App.live-id ≥ 0) — thanh nổi + chip số đo ẩn trong cử chỉ
+    // (như app thiết kế; mỗi khung khỏi vẽ lại vùng thanh nổi + bóng ⇒ vùng vẽ lại nhỏ)
+    in-out property <bool> dragging: App.live-id >= 0;
+    in-out property <length> lx;             // vị trí chuột lúc nhấn (trong item/handle)
+    in-out property <length> ly;
+    in-out property <float> w0;              // gốc w khi bắt đầu scale/crop
+    in-out property <float> aspect0;
+    in-out property <float> x0;              // gốc x,y (%) của item lúc nhấn
+    in-out property <float> y0;
+    in-out property <int> gesture: -1;       // 0..7 crop cạnh/góc, 8 scale, 9 move, -1 không
+    // hộp bao của item đang chọn (toạ độ trong canvas) — thanh nổi neo theo hộp này
+    in-out property <length> bx;
+    in-out property <length> by;
+    in-out property <length> bw;
+    in-out property <length> bh;
+    in-out property <bool> cropped;
+}
+
+// Kéo trang từ dãy thumbnail thả lên slide — tự hiện thực (Slint không có DnD sẵn):
+// nhấn trên thumbnail -> bắt đầu kéo, ghost theo con trỏ, thả trong vùng slide -> đặt trang.
+export global Drag {
+    in-out property <bool> active: false;
+    in-out property <int> page: -1;
+    in-out property <image> ghost-img;
+    in-out property <length> x;
+    in-out property <length> y;
+    in-out property <length> start-x;
+    in-out property <length> start-y;
+    // rect của tấm slide trong toạ độ window (được overlay ghi lại khi bắt đầu kéo)
+    in-out property <length> dz-x;
+    in-out property <length> dz-y;
+    in-out property <length> dz-w;
+    in-out property <length> dz-h;
+
+    public function begin(p: int, px: length, py: length, img: image) {
+        self.page = p;
+        self.x = px;
+        self.y = py;
+        self.start-x = px;
+        self.start-y = py;
+        self.ghost-img = img;
+        self.active = true;
+    }
+
+    public function move-to(px: length, py: length) {
+        if (self.active) {
+            self.x = px;
+            self.y = py;
+        }
+    }
+
+    public function end() {
+        if (!self.active) { return; }
+        self.active = false;
+        if (abs(self.x - self.start-x) < 6px && abs(self.y - self.start-y) < 6px) {
+            // bấm (không kéo): thêm vào giữa slide
+            App.place-page(self.page, 33.0, 20.0);
+            return;
+        }
+        if (self.x >= self.dz-x && self.x <= self.dz-x + self.dz-w
+            && self.y >= self.dz-y && self.y <= self.dz-y + self.dz-h) {
+            App.place-page(self.page,
+                min(80.0, max(0.0, (self.x - self.dz-x) / self.dz-w * 100.0 - 10.0)),
+                min(85.0, max(0.0, (self.y - self.dz-y) / self.dz-h * 100.0 - 10.0)));
+        }
+    }
+}

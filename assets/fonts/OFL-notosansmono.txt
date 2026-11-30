@@ -1,0 +1,3 @@
+Noto Sans Mono — Copyright 2010,2012-2020 Google Inc.; 2015-2020 Google LLC.
+Licensed under the SIL Open Font License, Version 1.1 (same text as OFL-baloo2.txt / OFL-bevietnampro.txt in assets/brand/fonts).
+Source: https://github.com/notofonts/latin-greek-cyrillic (Debian fonts-noto-core).

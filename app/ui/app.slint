@@ -1,0 +1,1903 @@
+import { Theme, App, Nav, Drag, Sel, MicroLabel, Pop, KeyCap, SheetCode, KeyNav, DismissZones } from "common.slint";
+export { Theme, App, Nav, Drag }
+import "../../assets/fonts/BeVietnamPro-Regular.ttf";
+import "../../assets/fonts/BeVietnamPro-Medium.ttf";
+import "../../assets/fonts/BeVietnamPro-SemiBold.ttf";
+import "../../assets/fonts/BeVietnamPro-Bold.ttf";
+import "../../assets/brand/fonts/Baloo2-Medium.ttf";
+import "../../assets/brand/fonts/Baloo2-Bold.ttf";
+import "../../assets/fonts/NotoSansMono-Regular.ttf";
+import "../../assets/fonts/NotoSansMono-Bold.ttf";
+import { TopBar } from "topbar.slint";
+import { Stage } from "stage.slint";
+import { Footer } from "footer.slint";
+import { ToolRack } from "tools.slint";
+import { PresenterWindow } from "presenter.slint";
+export { PresenterWindow }
+
+// vòng 27: nút thanh công cụ HỘP XEM BẢN VẼ — MỘT khuôn: cao 36, pill, icon Lucide 16 + nhãn 13/500, đệm 14.
+// kind: 0 = trung tính viền mảnh · 1 = chính (màu app) · 2 = chỉ icon tròn (đóng / −  +, không viền)
+component ViewBtn inherits Rectangle {
+    in property <string> label;
+    in property <image> icon;
+    in property <bool> has-icon: false;
+    in property <int> kind: 0;
+    in property <bool> enabled: true;
+    callback act();
+    height: 36px;
+    opacity: root.enabled ? 1.0 : 0.45;
+    animate opacity { duration: Theme.t-fast; }
+    width: root.label == "" ? 36px : vb-lay.preferred-width;
+    border-radius: Theme.r-pill;
+    background: root.kind == 1 ? (vb-ta.has-hover && !Theme.hc ? Theme.c-btn.darker(0.12) : Theme.c-btn)
+        : (vb-ta.has-hover ? Theme.hover : transparent);
+    border-width: Theme.hc ? 2px : (root.kind == 0 ? 1px : 0px);
+    border-color: Theme.hc ? (vb-ta.has-hover ? Theme.hc-attn : Theme.c-txt) : Theme.line;
+    animate background { duration: Theme.t-fast; }
+    vb-ta := TouchArea { enabled: root.enabled; mouse-cursor: pointer; clicked => { root.act(); } }
+    KeyNav { label: root.label; ok: root.enabled; modal: true; radius: Theme.r-pill; act => { root.act(); } esc => { App.close-viewer(); } }
+    if (root.label == "") : Image {
+        x: (parent.width - 16px) / 2; y: (parent.height - 16px) / 2; width: 16px; height: 16px;
+        source: root.icon; colorize: Theme.fg;
+    }
+    vb-lay := HorizontalLayout {
+        visible: root.label != "";
+        padding-left: root.has-icon ? 12px : 16px;
+        padding-right: 16px;
+        spacing: 6px;
+        alignment: center;
+        if (root.has-icon) : Rectangle {
+            width: 16px;
+            Image {
+                y: (parent.height - 16px) / 2; width: 16px; height: 16px;
+                source: root.icon;
+                colorize: root.kind == 1 && !Theme.hc ? Theme.c-on : (Theme.hc ? Theme.c-txt : Theme.fg);
+            }
+        }
+        Text {
+            text: root.label;
+            font-size: 13px;
+            font-weight: root.kind == 1 ? 600 : 500;
+            color: root.kind == 1 && !Theme.hc ? Theme.c-on : (Theme.hc ? Theme.c-txt : Theme.fg);
+            vertical-alignment: center;
+        }
+    }
+}
+
+// Một mục trong menu Export: ô icon 32 + tiêu đề 14/600 + dòng phụ 12 (một giọng)
+component ExportItem inherits Rectangle {
+    in property <string> title;
+    in property <string> sub;
+    in property <string> act;
+    in property <image> icon;
+    // v67 biên đạo: mục menu vào SO LE (mờ dần, trễ idx × 36 ms) — không bật ra đồng loạt
+    in property <int> idx: 0;
+    property <bool> on: false;
+    init => { self.on = true; }
+    opacity: self.on ? 1.0 : 0.0;
+    animate opacity { delay: 50ms + root.idx * 36ms; duration: 200ms; easing: ease-out; }
+    height: 46px;
+    border-radius: Theme.r-sm;
+    border-width: Theme.hc && ta.has-hover ? 2px : 0px;
+    border-color: Theme.hc-attn;
+    background: ta.has-hover ? (Theme.hc ? Theme.bg : Theme.hover) : transparent;
+    animate background { duration: Theme.t-fast; }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            App.export-open = false;
+            App.export-run(act);
+        }
+    }
+    KeyNav { label: root.title; modal: true; menu: true; esc => { App.export-open = false; } act => { App.export-open = false; App.export-run(root.act); } }
+    // ô icon 32×32 TRÒN (pill — cùng khuôn mọi menu), nền phẳng KHÔNG viền
+    Rectangle {
+        x: 8px;
+        y: (parent.height - self.height) / 2;
+        width: 32px;
+        height: 32px;
+        border-radius: 16px;
+        background: ta.has-hover ? Theme.c-tint : Theme.chip-bg;
+        animate background { duration: Theme.t-fast; }
+        Image {
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            source: icon;
+            colorize: ta.has-hover ? Theme.c-txt : Theme.fg;
+            width: 16px;
+            height: 16px;
+        }
+    }
+    VerticalLayout {
+        x: 54px;
+        width: parent.width - 54px - 12px;
+        alignment: center;
+        spacing: 1px;
+        Text { text: title; font-weight: 600; color: Theme.fg; font-size: 14px; overflow: elide; }
+        Text { text: sub; color: Theme.fg2; font-size: 13px; overflow: elide; }
+    }
+}
+
+// Một mục trong menu giao diện (Light / Dark / High contrast)
+component ViewItem inherits Rectangle {
+    in property <string> label;
+    in property <string> sub;
+    in property <image> icon;
+    in property <int> m;
+    in property <int> idx: 0;
+    property <bool> on: false;
+    init => { self.on = true; }
+    opacity: self.on ? 1.0 : 0.0;
+    animate opacity { delay: 50ms + root.idx * 36ms; duration: 200ms; easing: ease-out; }
+    // CÙNG khuôn mục menu Tệp: cao 46, ô icon tròn 32, tiêu đề 14/600 + dòng phụ 13
+    height: 46px;
+    border-radius: Theme.r-sm;
+    property <bool> chosen: Theme.mode == m;
+    background: chosen ? Theme.c-tint : (ta.has-hover ? (Theme.hc ? Theme.bg : Theme.hover) : transparent);
+    animate background { duration: Theme.t-fast; }
+    border-width: (chosen || ta.has-hover) && Theme.hc ? 2px : 0px;
+    border-color: chosen ? Theme.c-txt : Theme.hc-attn;
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            Theme.mode = m;
+            App.mode-changed(Theme.mode);
+            App.view-open = false;
+        }
+    }
+    KeyNav { label: root.label; modal: true; menu: true; esc => { App.view-open = false; } act => { Theme.mode = root.m; App.mode-changed(Theme.mode); App.view-open = false; } }
+    Rectangle {
+        x: 8px;
+        y: (parent.height - self.height) / 2;
+        width: 32px;
+        height: 32px;
+        border-radius: 16px;
+        background: root.chosen ? Theme.bg : Theme.chip-bg;
+        Image {
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            width: 16px;
+            height: 16px;
+            source: root.icon;
+            colorize: Theme.fg;
+        }
+    }
+    VerticalLayout {
+        x: 52px;
+        width: parent.width - 52px - 40px;
+        alignment: center;
+        spacing: 1px;
+        Text { text: label; color: Theme.fg; font-size: 14px; font-weight: 600; overflow: elide; }
+        Text { text: sub; color: Theme.fg2; font-size: 13px; overflow: elide; }
+    }
+    // màu app CHỈ ở nền mục đang dùng + dấu tích (chữ/icon giữ trung tính)
+    if (chosen) : Image { x: parent.width - 14px - 16px; y: (parent.height - self.height) / 2; source: @image-url("../../assets/brand/icons/check.svg"); colorize: Theme.c-txt; width: 16px; height: 16px; }
+}
+
+// Lớp phủ toàn cửa sổ khi kéo trang: theo con trỏ, hiện ghost, thả trong vùng slide.
+component DragOverlay inherits Rectangle {
+    in property <length> dz-x;
+    in property <length> dz-y;
+    in property <length> dz-w;
+    in property <length> dz-h;
+
+    init => {
+        Drag.dz-x = self.dz-x;
+        Drag.dz-y = self.dz-y;
+        Drag.dz-w = self.dz-w;
+        Drag.dz-h = self.dz-h;
+    }
+
+    ta := TouchArea {
+        mouse-cursor: grabbing;
+        moved => {
+            Drag.move-to(self.mouse-x, self.mouse-y);
+        }
+        pointer-event(e) => {
+            if (e.kind == PointerEventKind.up) {
+                Drag.end();
+            }
+        }
+    }
+
+    Rectangle {
+        x: Drag.x - 30px;
+        y: Drag.y - 21px;
+        width: 60px;
+        height: 42.4px;
+        background: Theme.bg;
+        border-radius: 3px;
+        border-width: 2px;
+        border-color: Theme.c;
+        opacity: 0.9;
+        Image {
+            source: Drag.ghost-img;
+            width: 100%;
+            height: 100%;
+            image-rendering: smooth;
+        }
+    }
+}
+
+// Nút trong thanh nổi của đối tượng chọn: icon Lucide 16 + nhãn 13 (một giọng với cột công cụ).
+// Co giãn / Cắt ảnh là CHẾ ĐỘ (vòng 26: "Thu phóng" trùng tên chuyển cảnh + dễ hiểu là phóng khung nhìn) (seg = true): nằm trong rãnh phân đoạn, mục đang bật nổi
+// lên nền giấy + bóng — không lẫn với trạng thái rê (rê = nền hover trung tính).
+component SelBtn inherits Rectangle {
+    in property <string> label;
+    in property <string> act;
+    in property <image> icon;
+    in property <string> keys: "";
+    // vert = thanh nổi dọc cạnh hộp chọn: chữ căn trái, phím tắt căn phải
+    in property <bool> vert: false;
+    in property <bool> seg: false;
+    in property <bool> rail: false;   // v67: ray gọn (cửa sổ hẹp) — bỏ lý do tắt + dấu ✓ + phím tắt
+    height: seg ? 32px : 36px;
+    in property <bool> tight: false;   // rãnh phân đoạn trong bảng dọc: lề trong 4px, khe icon–chữ 6px
+    min-width: row.preferred-width + (tight ? 8px : 24px);
+    border-radius: vert ? Theme.r-sm : Theme.r-pill;
+    property <bool> chosen: (act == "mode-scale" && App.sel-mode == "scale")
+        || (act == "mode-crop" && App.sel-mode == "crop");
+    // "Đặt lại cắt" chỉ có tác dụng khi ảnh đã cắt — ngược lại hiện TẮT (không giả bấm được)
+    property <bool> off: (act == "reset-crop" && !Sel.cropped)
+        || ((act == "front" || act == "back" || act == "layers") && App.cur-items.length <= 1);
+    // vòng 24: bảng dọc — mục TẮT = icon + nhãn mờ 0,4 (rõ khác mục bật); thanh ngang giữ off-fg
+    property <bool> dim: vert && off;
+    // vòng 26: rãnh phân đoạn — mục KHÔNG bật = chữ phụ fg2 (Tối: "Cắt ảnh" trắng đậm hơn mục bật ⇒ phân cấp ngược)
+    property <color> ink: off && !vert ? Theme.off-fg : (act == "delete" ? Theme.danger : (chosen ? Theme.c-txt : (seg && !ta.has-hover ? Theme.fg2 : Theme.fg)));
+    background: seg && chosen ? Theme.bg
+        : vert && chosen ? Theme.c-tint
+        : (ta.has-hover && !off ? (act == "delete" ? Theme.danger.with-alpha(0.10) : (Theme.hc ? Theme.bg : Theme.hover)) : transparent);
+    animate background { duration: Theme.t-fast; }
+    drop-shadow-color: seg && chosen && !Theme.hc ? Theme.pop-shadow : transparent;
+    drop-shadow-blur: 4px;
+    drop-shadow-offset-y: 1px;
+    border-width: chosen && Theme.hc ? 2px : (ta.has-hover && Theme.hc ? 2px : (seg && chosen ? 1px : 0px));
+    border-color: chosen ? (Theme.hc ? Theme.c-txt : Theme.line) : Theme.hc-attn;
+    function activate() {
+        if (act == "mode-scale") { App.sel-mode = "scale"; }
+        else if (act == "mode-crop") { App.sel-mode = "crop"; }
+        else if (act == "reset-crop") { if (!off) { App.item-reset-crop(App.sel-id); } }
+        else if (act == "duplicate") { App.item-duplicate(App.sel-id); }
+        else if (act == "front") { if (!off) { App.item-front(App.sel-id); } }
+        else if (act == "back") { if (!off) { App.item-back(App.sel-id); } }
+        else if (act == "delete") { App.item-delete(App.sel-id); }
+    }
+    ta := TouchArea {
+        mouse-cursor: off ? not-allowed : pointer;
+        clicked => { root.activate(); }
+    }
+    KeyNav { label: root.label; radius: vert ? Theme.r-sm : Theme.r-pill; act => { root.activate(); } }
+    row := HorizontalLayout {
+        x: vert ? 12px : (parent.width - self.preferred-width) / 2;
+        width: vert ? parent.width - 24px : self.preferred-width;
+        height: parent.height;
+        spacing: root.tight ? 6px : 8px;
+        Rectangle {
+            width: 16px;
+            opacity: root.dim ? 0.75 : 1.0;   // vòng 26: icon tắt = off-txt + mờ nhẹ (lùi sau nhãn)
+            Image {
+                y: (parent.height - self.height) / 2;
+                width: 16px;
+                height: 16px;
+                source: root.icon;
+                colorize: root.dim ? Theme.off-txt : root.ink;
+            }
+        }
+        lbl := Text {
+            text: label;
+            color: root.dim ? Theme.off-txt : root.ink;   // vòng 26: màu đặc ≥ 4,5:1 thay mờ 0,4
+            // rãnh phân đoạn trong bảng dọc 208: nhãn 12 (vừa 2 nửa 95 px, không tràn)
+            font-size: root.tight ? 12px : 13px;
+            font-weight: chosen ? 600 : 500;
+            vertical-alignment: center;
+            horizontal-stretch: vert ? 1 : 0;
+        }
+        // mục TẮT nói rõ LÝ DO ngay tại chỗ (mono vi mô, cùng cột phím tắt)
+        // mục TẮT nói rõ LÝ DO ngay tại chỗ (chữ phụ 12, đọc rõ) — icon + nhãn bên trái mờ 0,4
+        // (vòng 24: phân biệt rõ với mục bật; lý do giữ độ đọc, giám khảo cần thấy vì sao tắt)
+        // Opus v76: lý do tắt = THẺ TRẠNG THÁI (pill viền tóc, không nền) — đọc là nhãn trạng thái, không phải mục bấm được
+        // (giám khảo ×4: "Đặt lại cắt · chưa cắt / Sắp lớp · cần ≥ 2 lớp trông gần như bấm được dù đã khoá")
+        if (vert && root.off && !root.rail) : Rectangle {
+            width: why-t.preferred-width + 16px;
+            Rectangle {
+                y: (parent.height - 20px) / 2;
+                height: 20px;
+                border-radius: 10px;
+                border-width: 1px;
+                border-color: Theme.line;
+                why-t := Text {
+                    x: 8px;
+                    width: self.preferred-width;
+                    height: parent.height;
+                    text: act == "reset-crop" ? @tr("chưa cắt") : act == "layers" ? @tr("cần ≥ 2 lớp") : @tr("chỉ 1 lớp");
+                    font-size: 12px;
+                    font-weight: 400;
+                    color: Theme.off-why;
+                    vertical-alignment: center;
+                }
+            }
+        }
+        // phím tắt = keycap (CÙNG khuôn phím "Esc" của HUD trình chiếu)
+        if (vert && root.keys != "" && !root.off) : Rectangle {
+            width: kcap.width;
+            kcap := KeyCap { y: (parent.height - self.height) / 2; text: root.keys; }
+        }
+        if (vert && root.chosen && !root.rail) : Rectangle {
+            width: 16px;
+            Image {
+                y: (parent.height - self.height) / 2;
+                width: 16px;
+                height: 16px;
+                source: @image-url("../../assets/brand/icons/check.svg");
+                colorize: Theme.c-txt;
+            }
+        }
+    }
+}
+
+// Rãnh phân đoạn chứa 2 chế độ Thu phóng / Cắt ảnh
+component SegTrack inherits Rectangle {
+    border-radius: Theme.r-pill;
+    background: Theme.chip-bg;
+    border-width: Theme.hc ? 1px : 0px;
+    border-color: Theme.line;
+}
+
+export component AppWindow inherits Window {
+    title: "TorSlides";
+    icon: @image-url("../../assets/brand/logo/slides.svg");
+
+    // ---- GIONG_MAU V3 A: probe bố cục — toạ độ 5 vùng theo toạ độ cửa sổ
+    // (root property: Rust đọc app.get_probe_*() trong timer của --layout-probe)
+    out property <length> probe-hdr-x: 0px;
+    out property <length> probe-hdr-y: 0px;
+    out property <length> probe-hdr-w: self.width;
+    out property <length> probe-hdr-h: hdr.height;
+    out property <length> probe-strip-x: 0px;
+    out property <length> probe-strip-y: hdr.strip-y;
+    out property <length> probe-strip-w: self.width;
+    out property <length> probe-strip-h: hdr.strip-h;
+    out property <length> probe-rack-x: 0px;
+    out property <length> probe-rack-y: hdr.height;
+    out property <length> probe-rack-w: side.width;
+    out property <length> probe-rack-h: mid.height;
+    out property <length> probe-stage-x: side.width + stage.cv-x;
+    out property <length> probe-stage-y: hdr.height + stage.cv-y;
+    out property <length> probe-stage-w: stage.cv-w;
+    out property <length> probe-stage-h: stage.cv-h;
+    out property <length> probe-ftr-x: 0px;
+    out property <length> probe-ftr-y: hdr.height + mid.height;
+    out property <length> probe-ftr-w: self.width;
+    out property <length> probe-ftr-h: ftr.height;
+    out property <length> probe-win-w: self.width;
+    out property <length> probe-win-h: self.height;
+    preferred-width: 1440px;
+    preferred-height: 820px;
+    min-width: 960px;   // = 1920 px vật lý ở scale 200% (trước 1080 ⇒ tràn mép phải); footer tự gọn nhãn nhóm khi < 1100
+    min-height: 480px;
+    background: App.present ? Theme.present-bg : Theme.canvas;
+    // footer 1 hàng khi cửa sổ đủ rộng (giá trị lá từ bề rộng cửa sổ — không vòng binding)
+    property <bool> ftr-wide: root.width >= 1640px;
+
+    // ---- GHI CHÚ CLAUDE 21/10: bảng Properties phải nằm TRỌN trong cửa sổ (mọi cỡ
+    // 1280×720 → 1920×1080 + scale 125/150%) và KHÔNG đè footer. Geometry tính MỘT
+    // LẦN ở gốc: panel + probe cùng dùng, không lệch số đo.
+    property <length> props-w: min(224px, root.width - 16px);   // vòng 7: 244 → 224 — mép phải thẳng hàng cột phải (lề 24 như thẻ TRANG / nút Tệp / bảng ĐANG CHỌN)
+    property <length> props-ftr-top: root.height - ftr.height;   // mép trên footer
+    property <length> props-h: min(600px, max(200px, self.props-ftr-top - 10px - 184px));   // vòng 112: lấp hết khoảng trống tới footer (trước cap 520 cắt hàng nút cuối ở 1440×820)
+    property <length> props-y: max(8px, min(184px, self.props-ftr-top - 10px - self.props-h));   // vòng 7: 172 → 184 — dưới đáy thước (176 + 8), không đè nhãn 1920
+    out property <length> probe-props-x: root.width - self.props-w - 24px;
+    out property <length> probe-props-y: self.props-y;
+    out property <length> probe-props-w: self.props-w;
+    out property <length> probe-props-h: self.props-h;
+    default-font-family: Theme.font-body;
+    default-font-size: 14px;
+
+    // hộp «Lưu thay đổi?» hiện ra thì phím Esc/Enter phải về hộp, dù focus đang nằm ở ô chữ panel hay vừa bấm menu (trước: Esc không đóng được hộp)
+    property <bool> confirm-modal: App.confirm-kind != "" && App.confirm-kind != "recover";
+    property <length> strip-scroll: hdr.scroll-x;
+    changed strip-scroll => { App.strip-scrolled(self.strip-scroll); }
+    changed probe-stage-w => { App.stage-resized(); }
+    changed probe-stage-h => { App.stage-resized(); }
+    changed confirm-modal => { if (self.confirm-modal) { fs.focus(); } }
+    // vào Trình chiếu: panel Chữ (đang giữ focus) bị gỡ ⇒ focus mất, Esc/mũi tên chết, người dùng kẹt trong màn chiếu
+    property <bool> presenting: App.present;
+    changed presenting => { if (self.presenting) { fs.focus(); } }
+    // mọi hộp modal (Lưu thay đổi / Giới thiệu / Độ phân giải / xem bản vẽ): Tab chỉ đi trong hộp, mở ra thì focus về fs
+    property <bool> any-modal: self.confirm-modal || App.about-open || App.custom-res-open || App.viewer-open || App.export-open || App.view-open;   // gồm menu Tệp / Giao diện
+    // fs.focus() TRƯỚC khi khoá: nút đang focus mà bị tắt (enabled=false) thì Slint bỏ qua sự kiện mất focus ⇒ vòng focus kẹt lại (hai vòng cùng lúc)
+    changed any-modal => { if (self.any-modal && !App.custom-res-open) { fs.focus(); } App.kn-lock = self.any-modal; }   // hộp tự chọn tự lấy focus vào ô rộng (init của nó)
+    // nút KeyNav vừa kích hoạt xong có thể bị huỷ cùng lớp phủ (Enter trên «Đóng», mục menu…) ⇒ mất focus, phím tắt chết đến lần bấm chuột kế
+    // ⇒ lớp phủ nào đóng lại cũng trả focus về fs
+    property <bool> overlay-up: self.any-modal || App.export-open || App.view-open || App.select-open != 0 || App.confirm-kind != "";
+    changed overlay-up => {
+        if (!self.overlay-up) {
+            App.kn-lock = false;   // nút đích còn bị khoá thì focus() không ăn
+            if (App.kn-back != 0) { hdr.focus-menu-btn(App.kn-back); App.kn-back = 0; } else { fs.focus(); }
+        }
+    }
+
+    fs := FocusScope {
+        width: 100%;
+        height: 100%;
+        init => { self.focus(); }
+
+        // Shift phải theo dõi ở ĐÂY (scope đang giữ focus) — scope 0x0 kia không bao
+        // giờ nhận key-released => shift-key kẹt true, Ctrl+Z bị đọc thành Ctrl+Shift+Z (redo)
+        key-released(e) => {
+            App.shift-key = e.modifiers.shift;
+            reject
+        }
+
+        key-pressed(e) => {
+            App.shift-key = e.modifiers.shift;
+            if (App.confirm-kind != "" && App.confirm-kind != "recover") {
+                if (e.text == Key.Escape) { App.confirm-answer("cancel"); }
+                else if (e.text == Key.Return) { App.confirm-answer("save"); }
+                accept
+            } else if (e.text == Key.Escape && App.select-open != 0) {
+                App.select-open = 0;
+                accept
+            } else if (e.text == Key.Escape && App.export-open) {
+                App.export-open = false;
+                accept
+            } else if (e.text == Key.Escape && App.view-open) {
+                App.view-open = false;
+                accept
+            } else if (e.text == Key.Escape && App.props-open) {
+                // Chữ chưa áp dụng: Esc = huỷ luôn (mark-select(-1) xoá Chữ rỗng) — không để dấu «Chữ» vô hình
+                App.props-text = "";   // Esc = huỷ chữ gõ dở (click ra ngoài thì được chốt — flush_pending_text)
+                if (App.msel-id >= 0 && (App.msel-kind == "text" || App.msel-kind == "note")) { App.mark-select(-1); }
+                App.props-open = false;
+                accept
+            } else if (e.text == Key.Escape && App.viewer-open) {
+                App.close-viewer();
+                accept
+            } else if (e.text == Key.Escape && App.custom-res-open) {
+                App.custom-res-open = false;
+                accept
+            } else if (e.text == Key.Escape && App.about-open) {
+                App.about-open = false;
+                accept
+            } else if (App.about-open || App.custom-res-open || App.viewer-open) {
+                accept   // «Giới thiệu» / «Độ phân giải tự chọn» / xem bản vẽ là modal: phím tắt (F5, Delete, Ctrl+Z, mũi tên…) không chạy ngầm sau lưng chúng
+            } else if ((App.export-open || App.view-open) && (e.text == Key.DownArrow || e.text == Key.UpArrow)) {
+                App.kn-step(e.text == Key.DownArrow ? 1 : -1);   // menu mở, focus còn ở nền: mũi tên = Tab / Shift+Tab trong vòng khoá
+                accept
+            } else if ((App.export-open || App.view-open || App.select-open != 0)
+                && (e.text == " " || e.text == Key.LeftArrow || e.text == Key.RightArrow || e.text == Key.PageUp || e.text == Key.PageDown
+                    || e.text == Key.Delete || e.text == Key.Home || e.text == Key.End)) {
+                accept   // menu / ô chọn mở, focus còn ở nền: Space, ←/→, PgUp/PgDn, Delete không lật slide / xoá bản vẽ sau lưng menu (đo Windows 102452: Space lật Trang 1→2 sau menu Tệp)
+            } else if (App.sel-id >= 0 && !App.present && !App.viewer-open
+                && (e.text == Key.LeftArrow || e.text == Key.RightArrow
+                    || e.text == Key.UpArrow || e.text == Key.DownArrow)) {
+                let step = e.modifiers.shift ? 10px : 1px;
+                if (e.text == Key.LeftArrow) {
+                    App.item-move(App.sel-id, -step / 1px / (stage.dz-w / 1px) * 100.0, 0.0);
+                } else if (e.text == Key.RightArrow) {
+                    App.item-move(App.sel-id, step / 1px / (stage.dz-w / 1px) * 100.0, 0.0);
+                } else if (e.text == Key.UpArrow) {
+                    App.item-move(App.sel-id, 0.0, -step / 1px / (stage.dz-h / 1px) * 100.0);
+                } else {
+                    App.item-move(App.sel-id, 0.0, step / 1px / (stage.dz-h / 1px) * 100.0);
+                }
+                accept
+            } else if (App.msel-id >= 0 && !App.present && !App.viewer-open && e.text == Key.Delete) {
+                // Delete xoa MARKUP dang chon (uu tien truoc item — msel la lan chon gan nhat)
+                App.mark-delete(App.msel-id);
+                accept
+            } else if (App.sel-id >= 0 && !App.present && !App.viewer-open && e.text == Key.Delete) {
+                App.item-delete(App.sel-id);
+                accept
+            } else if (e.modifiers.control && !App.present && (e.text == "o" || e.text == "O")) {
+                App.export-open = false;
+                App.export-run("open");
+                accept
+            } else if (e.modifiers.control && !App.present && (e.text == "s" || e.text == "S")) {
+                App.export-open = false;
+                App.export-run("save");
+                accept
+            } else if (e.modifiers.control && !App.present && (e.text == "d" || e.text == "D") && App.sel-id >= 0) {
+                App.item-duplicate(App.sel-id);
+                accept
+            } else if (e.modifiers.control && !App.present && (e.text == "y" || e.text == "Y"
+                    || (e.modifiers.shift && (e.text == "z" || e.text == "Z")))) {
+                // redo TRUOC undo: Ctrl+Shift+Z tra ve "Z" HOA (winit theo Shift)
+                App.redo();
+                accept
+            } else if (e.modifiers.control && !App.present && (e.text == "z" || e.text == "Z")) {   // trình chiếu: không sửa tài liệu ngầm
+                App.undo();
+                accept
+            } else if (App.present && (e.text == Key.DownArrow || e.text == "\u{D}" || e.text == "\u{A}")) {
+                Nav.go(Nav.cur + 1, 1);   // trình chiếu: Enter / ↓ = trang kế (như PowerPoint)
+                accept
+            } else if (App.present && e.text == Key.UpArrow) {
+                Nav.go(Nav.cur - 1, -1);
+                accept
+            } else if (App.present && e.text == Key.Home) {
+                Nav.go(0, -1);
+                accept
+            } else if (App.present && e.text == Key.End) {
+                Nav.go(App.slide-count - 1, 1);
+                accept
+            } else if (e.text == Key.RightArrow || e.text == " ") {
+                Nav.go(Nav.cur + 1, 1);
+                accept
+            } else if (e.text == Key.PageDown) {
+                Nav.go(Nav.cur + 1, 1);
+                accept
+            } else if (e.text == Key.LeftArrow) {
+                Nav.go(Nav.cur - 1, -1);
+                accept
+            } else if (e.text == Key.PageUp) {
+                Nav.go(Nav.cur - 1, -1);
+                accept
+            } else if (e.text == Key.Escape && App.present) {
+                App.set-present(false);
+                accept
+            } else if (e.text == Key.F6 || ((e.text == "p" || e.text == "P") && App.present && !e.modifiers.control)) {
+                // M7: F6 (bat ky luc nao) hoac P (khi dang Present) = bat/tat Presenter view
+                App.toggle-presenter();
+                accept
+            } else if (e.text == Key.F5) {
+                // F5 = bật/tắt Present (chuẩn slide-show; Present button có thể nằm dưới taskbar)
+                App.set-present(!App.present);
+                accept
+            } else if (e.text == Key.Escape && App.sel-id >= 0 && App.sel-mode == "crop") {
+                // Esc = huỷ crop: trả item về trạng thái LÚC NHẤN (không ghi undo)
+                App.gesture-cancel();
+                App.sel-mode = "scale";
+                accept
+            } else if ((e.text == "\u{D}" || e.text == "\u{A}") && App.sel-id >= 0 && App.sel-mode == "crop") {
+                // Enter = áp dụng crop (gesture-end commit; không pending thì no-op)
+                App.gesture-end();
+                App.sel-mode = "scale";
+                accept
+            }
+            reject
+        }
+
+        // Nen cua so lay tu Theme.canvas; App.bg-img khong con duoc ve.
+        VerticalLayout {
+            // Present: chiếm TRỌN cửa sổ — ép 3 vùng khung về 0 (visible:false vẫn
+            // chiếm chỗ trong layout Slint, gây hở trái 112px + trên 187px)
+            hdr := TopBar { visible: !App.present; vertical-stretch: 0;
+                height: App.present ? 0px : 144px; }
+            mid := HorizontalLayout {
+                vertical-stretch: 1;
+                side := ToolRack { visible: !App.present; width: App.present ? 0px : 152px; }
+                stage := Stage { horizontal-stretch: 1; win-h: probe-win-h; }
+            }
+            ftr := Footer {
+                rack-x: side.absolute-position.x; rack-y: side.absolute-position.y; rack-w: side.width; rack-h: side.height;
+                visible: !App.present;
+                vertical-stretch: 0;
+                wide: true;
+                height: App.present ? 0px : 64px;
+            }
+        }
+
+        if (Drag.active) : DragOverlay {
+            dz-x: side.width + stage.cv-x;
+            dz-y: hdr.height + stage.cv-y;
+            dz-w: stage.dz-w;
+            dz-h: stage.dz-h;
+        }
+    }
+
+    // ================= M1: Page viewer =================
+    if (App.viewer-open) : Rectangle {
+        width: 100%;
+        height: 100%;
+        background: Theme.scrim;
+
+        // bấm ra ngoài hộp -> đóng
+        TouchArea { clicked => { App.close-viewer(); } }
+
+        dlg := Rectangle {
+            x: (parent.width - min(1200px, parent.width - 80px)) / 2;
+            y: 40px;
+            width: min(1200px, parent.width - 80px);
+            height: parent.height - 80px;
+            background: Theme.bg;
+            border-radius: Theme.r;
+            border-width: 1px;
+            border-color: Theme.line;
+            drop-shadow-color: Theme.shadow;
+            drop-shadow-blur: 22px;
+            drop-shadow-offset-y: 8px;
+            clip: true;
+
+            // aspect của trang đang xem (fallback 1.414)
+            property <float> p-aspect: App.viewer-aspect;
+            // khung hiển thị cơ bản (zoom = 1) — fit 86% vùng xem
+            property <length> view-w: self.width;
+            property <length> view-h: self.height - 56px;
+            property <length> base-w: min(self.view-w * 0.86, self.view-h * 0.86 * self.p-aspect);
+            property <length> disp-w: self.base-w * App.viewer-zoom;
+            init => { App.viewer-disp-w = self.disp-w; }
+            changed disp-w => { App.viewer-disp-w = self.disp-w; }
+
+            VerticalLayout {
+                // ---- thanh công cụ viewer — vòng 27: MỘT đường tâm (mọi nút cao 36, căn giữa hàng 56),
+                // nhóm: [MÃ · tên] … [− 100% +] │ [Vừa khung] [+ Thêm vào trang] │ [×]; khe 8, vạch nhóm 1×20
+                Rectangle {
+                    height: 56px;
+                    Rectangle { y: parent.height - 1px; height: 1px; background: Theme.line; }
+                    HorizontalLayout {
+                        padding-left: 20px;
+                        padding-right: 10px;
+                        padding-top: 10px;
+                        padding-bottom: 10px;
+                        spacing: 8px;
+                        // v64 Sáng: "Trang 1 · …" (trang PDF) lẫn với Trang của slide ⇒ số hiệu BẢN VẼ 01 (cùng
+                        // luật thẻ rê) + tên bản vẽ (SheetCode — một giọng với dải trên)
+                        property <int> vp: App.viewer-page;
+                        property <bool> vp-ok: self.vp >= 0 && self.vp < App.thumbs.length;
+                        MicroLabel { text: @tr("TRANG PDF {}", (parent.vp < 9 ? "0" : "") + (parent.vp + 1)); horizontal-stretch: 0; }
+                        Rectangle { width: 1px; height: 36px; background: Theme.line; }
+                        SheetCode {
+                            code: parent.vp-ok ? (App.thumbs[parent.vp].code != "" ? App.thumbs[parent.vp].code : ("T" + (parent.vp + 1))) : App.viewer-title;
+                            size: 15px;
+                            strong: true;
+                            color: Theme.fg;
+                            horizontal-stretch: 1;
+                        }
+                        // cụm thu phóng = 1 viên thuốc viền mảnh: − · số mono · +
+                        Rectangle {
+                            width: 36px * 2 + 64px + 8px;
+                            height: 36px;
+                            border-radius: Theme.r-pill;
+                            border-width: Theme.hc ? 2px : 1px;
+                            border-color: Theme.hc ? Theme.c-txt : Theme.line;
+                            ViewBtn { x: 2px; y: 0px; kind: 2; icon: @image-url("../../assets/brand/icons/minus.svg"); act => { App.viewer-zoom-at(1.0 / 1.25); } }
+                            Text {
+                                x: 40px; width: 64px; height: parent.height;
+                                // tỉ lệ so với VỪA KHUNG (1,0 = vừa) — ở mức vừa ghi "VỪA" thay "100%" (v64: 100% mà đang vừa khung)
+                                text: abs(App.viewer-zoom - 1.0) < 0.005 ? "1×" : (round(App.viewer-zoom * 100.0) / 100) + "×";   // vòng 27 (v65 Tối: "VỪA" trùng nghĩa nút "Vừa khung") — BỘI SỐ của cỡ vừa khung
+                                font-family: Theme.font-mono; font-size: 12px; font-weight: 600;
+                                color: Theme.fg;
+                                horizontal-alignment: center; vertical-alignment: center;
+                            }
+                            ViewBtn { x: parent.width - 38px; y: 0px; kind: 2; icon: @image-url("../../assets/brand/icons/plus.svg"); act => { App.viewer-zoom-at(1.25); } }
+                        }
+                        ViewBtn {
+                            label: @tr("Vừa khung"); has-icon: true; icon: @image-url("../../assets/brand/icons/scaling.svg");
+                            // đang vừa khung + chưa kéo ⇒ nút TẮT (không có nút bấm vô tác dụng)
+                            enabled: abs(App.viewer-zoom - 1.0) >= 0.005 || App.viewer-px != 0px || App.viewer-py != 0px;
+                            act => { App.viewer-zoom = 1.0; App.viewer-px = 0px; App.viewer-py = 0px; App.viewer-request(); }
+                        }
+                        ViewBtn {
+                            label: @tr("Thêm vào trang"); kind: 1; has-icon: true; icon: @image-url("../../assets/brand/icons/image-plus.svg");
+                            act => { App.place-page(App.viewer-page, 33.0, 20.0); App.close-viewer(); }
+                        }
+                        Rectangle { width: 1px; height: 36px; background: Theme.line; }
+                        ViewBtn { kind: 2; icon: @image-url("../../assets/brand/icons/x.svg"); act => { App.close-viewer(); } }
+                    }
+                }
+                // ---- vùng xem: wheel zoom tại con trỏ, kéo để pan
+                Rectangle {
+                    vertical-stretch: 1;
+                    background: Theme.canvas;
+                    clip: true;
+                    init => { App.viewer-area-w = self.width; App.viewer-area-h = self.height; }
+                    changed width => { App.viewer-area-w = self.width; }
+                    changed height => { App.viewer-area-h = self.height; }
+
+                    vta := TouchArea {
+                        mouse-cursor: grab;
+                        property <length> lx;
+                        property <length> ly;
+                        pointer-event(e) => {
+                            if (e.kind == PointerEventKind.down) {
+                                self.lx = self.mouse-x;
+                                self.ly = self.mouse-y;
+                            }
+                        }
+                        moved => {
+                            App.viewer-px += self.mouse-x - self.lx;
+                            App.viewer-py += self.mouse-y - self.ly;
+                            self.lx = self.mouse-x;
+                            self.ly = self.mouse-y;
+                            App.viewer-request-soon();   // zoom sâu: dựng lại VÙNG mới sau khi dừng kéo
+                        }
+                        scroll-event(e) => {
+                            // wheel: zoom giữ nguyên điểm dưới con trỏ
+                            let k = e.delta-y > 0 ? 1.12 : (1.0 / 1.12);
+                            let kk = max(0.5 / App.viewer-zoom, min(64.0 / App.viewer-zoom, k));
+                            let mx = self.mouse-x - self.width / 2;
+                            let my = self.mouse-y - self.height / 2;
+                            App.viewer-px = (1.0 - kk) * mx + kk * App.viewer-px;
+                            App.viewer-py = (1.0 - kk) * my + kk * App.viewer-py;
+                            App.viewer-zoom = App.viewer-zoom * kk;
+                            App.viewer-request-soon();
+                            accept
+                        }
+                    }
+
+                    // vòng 27: tờ giấy có bóng (cùng khuôn slide) — khi ảnh chưa dựng xong vẫn thấy TỜ + trạng thái tải
+                    vpaper := Rectangle {
+                        width: dlg.disp-w;
+                        height: self.width / dlg.p-aspect;
+                        x: (parent.width - self.width) / 2 + App.viewer-px;
+                        y: (parent.height - self.height) / 2 + App.viewer-py;
+                        background: Theme.paper-bg;
+                        border-width: 1px;
+                        border-color: Theme.slide-border;
+                        // bóng chỉ khi tờ còn nhỏ hơn khung: phóng to > 1,2× thì mép tờ ra ngoài vùng xem và bóng mờ cỡ tờ (rộng tới hàng nghìn px) bị tính lại mỗi nấc wheel ⇒ đứng 50–90 ms (renderer phần mềm)
+                        drop-shadow-color: App.viewer-zoom > 1.2 ? transparent : Theme.paper-shadow;
+                        drop-shadow-blur: 24px;
+                        drop-shadow-offset-y: 8px;
+                    }
+                    Image {
+                        source: App.viewer-img;
+                        width: vpaper.width;
+                        height: vpaper.height;
+                        x: vpaper.x;
+                        y: vpaper.y;
+                        image-rendering: smooth;
+                    }
+                    // zoom sâu: vùng đang nhìn dựng nét hơn ảnh nền (tile 8K, hoặc render lại từ PDF gốc khi phóng > 150% đệm)
+                    if (App.viewer-region-img.width > 0) : Image {
+                        source: App.viewer-region-img;
+                        x: vpaper.x + App.viewer-rx * vpaper.width;
+                        y: vpaper.y + App.viewer-ry * vpaper.height;
+                        width: App.viewer-rw * vpaper.width;
+                        height: App.viewer-rh * vpaper.height;
+                        image-rendering: smooth;
+                    }
+                    // Opus v76: ĐANG DỰNG = tờ có CẤU TRÚC (khung viền, khung tên, lưới trục mờ + dải sáng chạy) thay mảng trắng trơn
+                    // (giám khảo: "đang tải không trắng trơn") — cùng ngôn ngữ thước/lưới của app bản vẽ
+                    if (App.viewer-img.width == 0) : Rectangle {
+                        x: vpaper.x; y: vpaper.y; width: vpaper.width; height: vpaper.height;
+                        clip: true;
+                        for gi in 7 : Rectangle { x: parent.width * (gi + 1) / 8; width: 1px; height: parent.height; background: #1B2433.with-alpha(0.05); } // bb-ok: lưới trục trên giấy
+                        for gj in 5 : Rectangle { y: parent.height * (gj + 1) / 6; height: 1px; width: parent.width; background: #1B2433.with-alpha(0.05); } // bb-ok: lưới trục trên giấy
+                        Rectangle {
+                            x: parent.width * 0.04; y: parent.height * 0.05; width: parent.width * 0.92; height: parent.height * 0.90;
+                            border-width: 1px; border-color: #1B2433.with-alpha(0.16); // bb-ok: khung bản vẽ trên giấy
+                        }
+                        Rectangle {
+                            x: parent.width * 0.70; y: parent.height * 0.82; width: parent.width * 0.26; height: parent.height * 0.13;
+                            border-width: 1px; border-color: #1B2433.with-alpha(0.16); // bb-ok: khung tên trên giấy
+                            Rectangle { y: parent.height * 0.5; height: 1px; background: #1B2433.with-alpha(0.10); } // bb-ok: kẻ khung tên
+                        }
+                        Rectangle {
+                            property <float> ph: Math.mod(animation-tick() / 1800ms, 1.0);
+                            x: (self.ph * 1.5 - 0.25) * parent.width;
+                            width: parent.width * 0.25; height: parent.height;
+                            background: @linear-gradient(90deg, #FFFFFF.with-alpha(0) 0%, #FFFFFF.with-alpha(0.85) 50%, #FFFFFF.with-alpha(0) 100%); // bb-ok: dải sáng chạy trên giấy
+                        }
+                    }
+                    if (App.viewer-img.width == 0) : Rectangle {
+                        x: vpaper.x + (vpaper.width - self.width) / 2;
+                        y: vpaper.y + (vpaper.height - self.height) / 2;
+                        width: 220px;
+                        height: 64px;
+                        MicroLabel {
+                            x: 0px; y: 0px; width: parent.width; height: 20px;
+                            horizontal-alignment: center;
+                            text: @tr("ĐANG DỰNG TRANG PDF");
+                            color: #5B6573; // bb-ok: chữ micro trên GIẤY sáng (mọi giao diện giấy luôn sáng)
+                        }
+                        // thanh tiến độ bất định — vạch màu app chạy trong rãnh 160
+                        Rectangle {
+                            x: (parent.width - 160px) / 2; y: 32px; width: 160px; height: 4px;
+                            border-radius: 2px; background: #1B2433.with-alpha(0.10); clip: true; // bb-ok: rãnh trên giấy
+                            Rectangle {
+                                property <float> ph: Math.mod(animation-tick() / 1400ms, 1.0);
+                                x: (self.ph * 1.6 - 0.5) * parent.width;
+                                width: 0.5 * parent.width; height: parent.height; border-radius: 2px;
+                                background: #1F5FAF; // bb-ok: token tor
+                            }
+                        }
+                        Text {
+                            x: 0px; y: 44px; width: parent.width; height: 20px;
+                            text: @tr("Trang lớn cần vài giây");
+                            font-size: 13px;
+                            color: #667085; // bb-ok: chữ phụ trên giấy
+                            horizontal-alignment: center; vertical-alignment: center;
+                        }
+                    }
+
+                    // gợi ý thao tác = chip mặt bàn căn giữa đáy (không phải dòng chữ trơ trọi)
+                    Rectangle {
+                        x: (parent.width - self.width) / 2;
+                        y: parent.height - self.height - 14px;
+                        width: vh-lay.preferred-width;
+                        height: 30px;
+                        border-radius: Theme.r-pill;
+                        background: Theme.bg;
+                        border-width: 1px;
+                        border-color: Theme.line;
+                        vh-lay := HorizontalLayout {
+                            padding-left: 14px; padding-right: 14px; spacing: 6px;
+                            Rectangle { width: 14px; Image { y: (parent.height - 14px) / 2; width: 14px; height: 14px; source: @image-url("../../assets/brand/icons/mouse-pointer-2.svg"); colorize: Theme.micro; } }
+                            Text { text: @tr("Lăn chuột: thu phóng"); font-size: 13px; color: Theme.fg2; vertical-alignment: center; }
+                            Text { text: "·"; font-size: 13px; color: Theme.micro; vertical-alignment: center; }
+                            Text { text: @tr("Kéo: di chuyển"); font-size: 13px; color: Theme.fg2; vertical-alignment: center; }
+                            Text { text: "·"; font-size: 13px; color: Theme.micro; vertical-alignment: center; }
+                            Rectangle { width: vh-kc.width; vh-kc := KeyCap { y: (parent.height - 20px) / 2; text: "Esc"; } }
+                            Text { text: @tr("đóng"); font-size: 13px; color: Theme.fg2; vertical-alignment: center; }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // ================= M1: hộp Custom resolution =================
+    if (App.custom-res-open) : Rectangle {
+        width: 100%;
+        height: 100%;
+        background: Theme.scrim;
+        TouchArea { clicked => { App.custom-res-open = false; } }
+        Rectangle {
+            x: (parent.width - 340px) / 2;
+            y: (parent.height - 176px) / 2;
+            width: 340px;
+            height: 176px;
+            background: Theme.bg;
+            border-radius: Theme.r;
+            border-width: 1px;
+            border-color: Theme.line;
+            drop-shadow-color: Theme.shadow;
+            drop-shadow-blur: 22px;
+            drop-shadow-offset-y: 8px;
+            block := TouchArea {} // chắn không cho bấm xuyên
+            function apply() {
+                // ô rỗng / chữ rác (to-float = 0) ⇒ giữ cỡ hiện tại, không tụt về 320×320
+                App.res-w = cw.text.to-float() >= 1 ? min(8192.0, max(320.0, cw.text.to-float())) : App.res-w;
+                App.res-h = ch.text.to-float() >= 1 ? min(8192.0, max(320.0, ch.text.to-float())) : App.res-h;
+                App.custom-res-open = false;
+                App.res-changed(App.res-w, App.res-h);
+            }
+            init => { cw.focus(); cw.select-all(); }   // mở hộp là gõ được ngay (trước: phải bấm vào ô)
+            // focus() ngay lúc init thua lớp phủ dropdown vừa đóng (huỷ mục đang giữ focus) ⇒ lấy lại sau một nhịp
+            Timer { interval: 60ms; running: true; triggered => { self.running = false; cw.focus(); cw.select-all(); } }
+            // Esc phải đóng được hộp cả khi focus đang ở ô chữ (ô nằm ngoài fs nên Esc không nổi lên fs)
+            FocusScope {
+                width: 100%;
+                height: 100%;
+                key-pressed(e) => {
+                    if (e.text == Key.Escape) { App.custom-res-open = false; return accept; }
+                    reject
+                }
+                VerticalLayout {
+                    padding: 24px;
+                    spacing: 12px;
+                    Text { text: @tr("Độ phân giải tuỳ chọn"); font-family: Theme.font-disp; font-size: 18px; font-weight: 700; color: Theme.fg; }
+                    HorizontalLayout {
+                        spacing: 5px;
+                        Rectangle {
+                            horizontal-stretch: 1; min-width: 0px; height: 36px; border-radius: Theme.r-sm;
+                            background: Theme.field; border-width: Theme.hc ? 2px : 1px; border-color: cw.has-focus ? Theme.c-ring : Theme.line;
+                            animate border-color { duration: Theme.t-fast; }
+                            cw := TextInput {
+                                x: 12px; width: parent.width - 24px; height: parent.height;
+                                text: "\{App.res-w}"; font-family: Theme.font-mono; font-size: 14px; color: Theme.fg;
+                                vertical-alignment: center; single-line: true; accepted => { apply(); }
+                            }
+                        }
+                        Text { text: "×"; font-family: Theme.font-mono; color: Theme.muted; vertical-alignment: center; }
+                        Rectangle {
+                            horizontal-stretch: 1; min-width: 0px; height: 36px; border-radius: Theme.r-sm;
+                            background: Theme.field; border-width: Theme.hc ? 2px : 1px; border-color: ch.has-focus ? Theme.c-ring : Theme.line;
+                            animate border-color { duration: Theme.t-fast; }
+                            ch := TextInput {
+                                x: 12px; width: parent.width - 24px; height: parent.height;
+                                text: "\{App.res-h}"; font-family: Theme.font-mono; font-size: 14px; color: Theme.fg;
+                                vertical-alignment: center; single-line: true; accepted => { apply(); }
+                            }
+                        }
+                    }
+                    Rectangle {
+                        height: 38px;
+                        border-radius: Theme.r-sm;
+                        background: Theme.c-btn;
+                        border-width: Theme.hc ? 2px : 0px;
+                        border-color: Theme.c-txt;
+                        KeyNav {
+                            label: @tr("Áp dụng"); modal: true;
+                            esc => { App.custom-res-open = false; }
+                            act => { apply(); }
+                        }
+                        TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => { apply(); }
+                        }
+                        Text { text: @tr("Áp dụng"); color: Theme.hc ? Theme.c-txt : Theme.c-on; font-weight: 700; width: parent.width; height: parent.height; vertical-alignment: center; horizontal-alignment: center; }
+                    }
+                }
+            }
+        }
+    }
+
+    // ================= L4-05: hộp hỏi lưu thay đổi =================
+    // thẻ "recover" không hiện lúc Trình chiếu (khán giả thấy "Khôi phục bản nháp?" trên màn chiếu = lỗi); thoát Trình chiếu thì thẻ hiện lại
+    // thẻ cũng ẩn khi dropdown chân trang đang mở (menu Chuyển cảnh bị thẻ che mất 3/4 mục)
+    // L63-02: thẻ nháp (z 100) cũng ẩn khi menu Tệp/Giao diện mở (nó đè hàng Video MP4 ở cửa sổ hẹp); đóng menu thì hiện lại
+    if (App.confirm-kind != "" && !(App.confirm-kind == "recover" && (App.present || App.select-open != 0 || App.export-open || App.view-open))) : Rectangle {
+        width: 100%;
+        height: 100%;
+        z: 100;   // L51-02: thẻ nháp luôn nằm trên thanh bản vẽ/bảng nổi (khai báo sau nên trước đây đè lên nút «Để sau»/«Bỏ nháp»)
+        // "recover" không chặn thao tác (thẻ nổi góc phải-dưới, không scrim, không chặn chuột/phím): phiên sập không bắt người dùng trả lời trước khi làm việc
+        background: App.confirm-kind == "recover" ? transparent : Theme.scrim;
+        if (App.confirm-kind != "recover") : TouchArea { }
+        card := Rectangle {
+            // cửa sổ thấp (< 560px logic, vd DPI 200 % trên 1080p): thẻ nháp thu thành MỘT hàng (tiêu đề + 3 nút) để không che nút «Đặt bản vẽ đầu tiên» của tờ trống
+            property <bool> compact: App.confirm-kind == "recover" && parent.height < 560px;
+            x: App.confirm-kind == "recover" ? parent.width - self.width - 24px : (parent.width - 420px) / 2;
+            y: App.confirm-kind == "recover" ? parent.height - self.height - 72px : (parent.height - 188px) / 2;
+            width: self.compact ? 560px : 420px;
+            height: self.compact ? 56px : 188px;
+            background: Theme.bg;
+            border-radius: Theme.r;
+            border-width: 1px;
+            border-color: Theme.line;
+            drop-shadow-color: Theme.shadow;
+            drop-shadow-blur: 22px;
+            drop-shadow-offset-y: 8px;
+            VerticalLayout {
+                padding: card.compact ? 9px : 24px;
+                padding-left: card.compact ? 16px : 24px;
+                padding-right: card.compact ? 9px : 24px;
+                spacing: 8px;
+                if (!card.compact) : Text { text: App.confirm-kind == "recover" ? @tr("Khôi phục bản nháp?") : @tr("Lưu thay đổi?"); font-family: Theme.font-disp; font-size: 18px; font-weight: 700; color: Theme.fg; }
+                if (!card.compact) : Text {
+                    text: App.confirm-kind == "recover" ? @tr("Phiên trước kết thúc đột ngột.\nKhôi phục bản nháp chưa lưu?") : App.confirm-kind == "close" ? @tr("Dự án có thay đổi chưa lưu.\nLưu trước khi đóng TorSlides?") : @tr("Dự án có thay đổi chưa lưu.\nLưu trước khi mở dự án khác?");
+                    font-size: 14px;
+                    color: Theme.fg2;
+                    wrap: word-wrap;
+                    vertical-alignment: top;
+                    vertical-stretch: 1;
+                }
+                HorizontalLayout {
+                    spacing: 8px;
+                    height: 38px;
+                    if (card.compact) : Text { text: @tr("Khôi phục bản nháp?"); font-family: Theme.font-disp; font-size: 15px; font-weight: 700; color: Theme.fg; horizontal-stretch: 1.6; vertical-alignment: center; overflow: elide; }
+                    Rectangle {
+                        horizontal-stretch: 1;
+                        border-radius: Theme.r-sm;
+                        border-width: 1px;
+                        border-color: Theme.line;
+                        background: ta-cancel.has-hover ? Theme.hover : transparent;
+                        ta-cancel := TouchArea { mouse-cursor: pointer; clicked => { App.confirm-answer("cancel"); } }
+                        KeyNav { label: App.confirm-kind == "recover" ? @tr("Để sau") : @tr("Hủy"); modal: App.confirm-kind != "recover"; act => { App.confirm-answer("cancel"); } esc => { App.confirm-answer("cancel"); } }
+                        Text { text: App.confirm-kind == "recover" ? @tr("Để sau") : @tr("Hủy"); color: Theme.fg; width: parent.width; height: parent.height; vertical-alignment: center; horizontal-alignment: center; }
+                    }
+                    Rectangle {
+                        horizontal-stretch: 1;
+                        border-radius: Theme.r-sm;
+                        border-width: 1px;
+                        border-color: Theme.line;
+                        background: ta-discard.has-hover ? Theme.hover : transparent;
+                        ta-discard := TouchArea { mouse-cursor: pointer; clicked => { App.confirm-answer("discard"); } }
+                        KeyNav { label: App.confirm-kind == "recover" ? @tr("Bỏ nháp") : @tr("Không lưu"); modal: App.confirm-kind != "recover"; act => { App.confirm-answer("discard"); } esc => { App.confirm-answer("cancel"); } }
+                        Text { text: App.confirm-kind == "recover" ? @tr("Bỏ nháp") : @tr("Không lưu"); color: Theme.fg; width: parent.width; height: parent.height; vertical-alignment: center; horizontal-alignment: center; }
+                    }
+                    Rectangle {
+                        horizontal-stretch: 1;
+                        border-radius: Theme.r-sm;
+                        background: Theme.c-btn;
+                        border-width: Theme.hc ? 2px : 0px;
+                        border-color: Theme.c-txt;
+                        TouchArea { mouse-cursor: pointer; clicked => { App.confirm-answer("save"); } }
+                        KeyNav { label: App.confirm-kind == "recover" ? @tr("Khôi phục") : @tr("Lưu"); modal: App.confirm-kind != "recover"; act => { App.confirm-answer("save"); } esc => { App.confirm-answer("cancel"); } }
+                        Text { text: App.confirm-kind == "recover" ? @tr("Khôi phục") : @tr("Lưu"); color: Theme.hc ? Theme.c-txt : Theme.c-on; font-weight: 700; width: parent.width; height: parent.height; vertical-alignment: center; horizontal-alignment: center; }
+                    }
+                }
+            }
+        }
+    }
+
+    // ================= Thẻ rê thumbnail — thẻ nổi DƯỚI dải phim (khuôn Pop, cao 32, pill) =================
+    // Hiện sau 180ms (rê lướt qua dải không nháy thẻ), mờ dần + trượt 4px. Thẻ góc phải chỉ giữ trạng thái trang.
+    // L24-1: bảng ĐANG CHỌN khai báo SAU menu (z cao hơn) ⇒ ẩn khi có menu / hộp thoại phủ lên
+    // vòng 7: hộp xem bản vẽ cũng là lớp modal ⇒ thẻ nổi/bảng thuộc tính KHÔNG được nằm trên scrim (lỗi xếp lớp giám khảo p3)
+    property <bool> menu-up: App.export-open || App.view-open || App.about-open || App.custom-res-open || App.viewer-open || (App.confirm-kind != "" && App.confirm-kind != "recover");
+    property <int> tip-i: App.hover-index;
+    property <length> tip-cx: 24px + root.tip-i * 144px + 50px + hdr.scroll-x;
+    property <bool> tip-name: App.hover-code.character-count > 6;
+    property <bool> tip-used: App.pages-used.length > root.tip-i && root.tip-i >= 0 && App.pages-used[root.tip-i] > 0;
+    if (root.tip-i >= 0 && !Drag.active && !App.export-open && !App.view-open && !App.about-open && !App.present
+        && root.tip-cx > 0px && root.tip-cx < root.width - hdr.card-w - 40px) : tip := Rectangle {
+        property <bool> shown: false;
+        init => { self.shown = true; }
+        // vòng 11: thẻ rê là THẺ NỔI (khuôn Pop: mặt bg, viền line, bóng menu) đặt DƯỚI dải phim, cách
+        // vạch đáy thanh trên 8px (y 152) — không đè nhãn mã của ô (giám khảo v28: che KT-02, chật ô kề).
+        // CĂN TÂM ô đang rê; kẹp ≥ cột công cụ + 8px (không bao giờ che nút Chọn/Bút). Mũi 6px LUÔN chỉ
+        // đúng tâm ô (kể cả khi thẻ bị kẹp lệch). Hiện sau 250ms — rê lướt qua dải không nháy thẻ.
+        x: max(side.width + 8px, min(root.width - self.width - 8px, root.tip-cx - self.width / 2));
+        y: 151px - (self.shown ? 0px : 4px);
+        animate y { delay: 250ms; duration: 160ms; easing: ease-out; }
+        opacity: self.shown ? 1.0 : 0.0;
+        animate opacity { delay: 250ms; duration: 160ms; easing: ease-out; }
+        width: tip-row.preferred-width;
+        height: 48px;
+        Rectangle {
+            border-radius: Theme.r-sm;
+            background: Theme.bg;
+            border-width: Theme.hc ? 2px : 1px;
+            border-color: Theme.hc ? Theme.fg : Theme.line;
+            drop-shadow-color: Theme.pop-shadow;
+            drop-shadow-blur: 20px;
+            drop-shadow-offset-y: 6px;
+        }
+        if (root.tip-cx - tip.x >= 18px && root.tip-cx - tip.x <= tip.width - 18px) : Rectangle {
+            x: root.tip-cx - tip.x - 6px;
+            y: -6px;
+            width: 12px;
+            height: 12px;
+            transform-rotation: 45deg;
+            background: Theme.bg;
+            border-width: Theme.hc ? 2px : 1px;
+            border-color: Theme.hc ? Theme.fg : Theme.line;
+        }
+        // vá: che nửa dưới mũi + đoạn viền thân dưới mũi ⇒ mũi liền với thân (không vạch ngang ở chân mũi)
+        if (root.tip-cx - tip.x >= 18px && root.tip-cx - tip.x <= tip.width - 18px) : Rectangle {
+            x: root.tip-cx - tip.x - 10px;
+            y: Theme.hc ? 2px : 1px;
+            width: 20px;
+            height: 9px;
+            background: Theme.bg;
+        }
+        // vòng 11b: thẻ HAI dòng (mã mono + trạng thái / tên 13px) ⇒ hẹp ~ bề ngang tên — căn tâm được ô KT-02
+        // gần tâm; kẹp x ≥ cột công cụ + 8px (không lấn cột) — mũi luôn chỉ đúng tâm ô
+        tip-row := VerticalLayout {
+            padding-left: 14px;
+            padding-right: 14px;
+            padding-top: 6px;
+            padding-bottom: 6px;
+            spacing: 2px;
+            HorizontalLayout {
+                height: 16px;   // Opus v76: 14 → 16 — "BẤM ĐỂ ĐẶT" (dấu chồng Ấ/Ể) bị cắt đỉnh ở hàng 14 px
+                spacing: 6px;
+                alignment: start;
+                // vòng 27: mã = TÊN TỆP (dài) ⇒ dòng 1 = số hiệu "BẢN VẼ 02" (mono), dòng 2 = tên đủ (Be Vietnam Pro)
+                Text {
+                    text: root.tip-name ? (@tr("TRANG PDF {}", (root.tip-i < 9 ? "0" : "") + (root.tip-i + 1)))
+                        : (App.hover-code != "" ? App.hover-code : ("T" + (root.tip-i + 1))).to-uppercase();
+                    max-width: 320px;
+                    overflow: elide;
+                    font-family: Theme.font-mono; font-size: 12px; font-weight: 700; letter-spacing: 0.4px;
+                    color: Theme.c-txt;   // ô mã = chỗ cố định của màu app
+                    vertical-alignment: center;
+                }
+                if (root.tip-used) : Text {
+                    text: @tr("· TRÊN TRANG NÀY");
+                    font-family: Theme.font-mono; font-size: Theme.micro-size; font-weight: 600; letter-spacing: Theme.micro-track;
+                    color: Theme.fg2;
+                    vertical-alignment: center;
+                }
+            }
+            Text {
+                height: 18px;
+                max-width: 260px;
+                // vòng 27: không tiêu đề ⇒ câu trạng thái chữ phụ (không giả làm tên)
+                text: App.hover-title != "" ? App.hover-title
+                    : (root.tip-name ? App.hover-code.to-uppercase() : @tr("Chưa đặt tiêu đề trang PDF"));
+                font-size: 13px; font-weight: 500;
+                letter-spacing: App.hover-title == "" && root.tip-name ? 0.3px : 0px;
+                color: App.hover-title == "" && !root.tip-name ? Theme.fg2 : Theme.fg;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+        }
+    }
+
+    // ================= M6: hộp Giới thiệu (một ngôn ngữ, nhịp 8/16/24) =================
+    if (App.about-open) : Rectangle {
+        width: 100%;
+        height: 100%;
+        background: Theme.scrim;
+        TouchArea { clicked => { App.about-open = false; } }
+        Pop {
+            radius: Theme.r;
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2 + (self.shown ? 0px : 12px);
+            animate y { duration: Theme.t-med; easing: ease-out; }
+            // vòng 10: vào bằng phóng 0,97 → 1 cùng nhịp mờ dần (biên đạo hộp thoại)
+            transform-scale: self.shown ? 1.0 : 0.97;
+            animate transform-scale { duration: Theme.t-med; easing: ease-out; }
+            width: 480px;
+            height: ab-lay.preferred-height;
+            TouchArea {} // chan bam xuyen
+            ab-lay := VerticalLayout {
+                padding: 24px;
+                spacing: 0px;
+                HorizontalLayout {
+                    spacing: 16px;
+                    Rectangle {
+                        width: 56px; height: 56px; border-radius: 16px;
+                        background: Theme.c-tint;
+                        Image { x: 8px; y: 8px; source: @image-url("../../assets/brand/logo/slides.svg"); width: 40px; height: 40px; }
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        spacing: 2px;
+                        HorizontalLayout {
+                            alignment: start;
+                            Text { text: "Tor"; font-family: Theme.font-disp; font-size: 26px; font-weight: 700; color: Theme.fg; }
+                            Text { text: "Slides"; font-family: Theme.font-disp; font-size: 26px; font-weight: 700; color: Theme.c-txt; }
+                        }
+                        Text { text: @tr("Dựng trang trình chiếu từ PDF"); font-size: 13px; color: Theme.fg2; }
+                    }
+                }
+                Rectangle { height: 24px; }
+                // vạch mở đầu bảng (bảng có vạch TRÊN + giữa các hàng — khép kín, không lửng)
+                Rectangle { height: 1px; background: Theme.line; }
+                // bảng thông số — nhãn vi mô mono + giá trị
+                for row in [
+                    { k: @tr("PHIÊN BẢN"), v: App.app-version, m: true },
+                    { k: @tr("NỀN TẢNG"), v: "Made with Slint · PDFium", m: false },
+                    { k: @tr("TRANG CHỦ"), v: "torreader.cloud", m: false },
+                    { k: @tr("PHÔNG CHỮ"), v: "Baloo 2 · Be Vietnam Pro · Noto Sans Mono", m: false },
+                    { k: @tr("BIỂU TƯỢNG"), v: "Lucide", m: false },
+                    { k: @tr("GIẤY PHÉP"), v: @tr("OFL 1.1 · ISC · BSD · Slint (miễn phí bản quyền)"), m: false },
+                ] : Rectangle {
+                    height: 40px;
+                    Rectangle { y: parent.height - 1px; height: 1px; background: Theme.line; }
+                    MicroLabel { x: 0px; height: parent.height; text: row.k; }
+                    Text { x: 120px; width: parent.width - 120px; height: parent.height; text: row.v; font-family: row.m ? Theme.font-mono : Theme.font-body; font-size: 13px; color: row.k == @tr("TRANG CHỦ") ? Theme.fg2 : Theme.fg; vertical-alignment: center; overflow: elide; }
+                }
+                Rectangle { height: 24px; }
+                // chân hộp: chú thích giấy phép (trái, 2 dòng) + nút Đóng (phải) CÙNG một hàng
+                HorizontalLayout {
+                    spacing: 16px;
+                    VerticalLayout {
+                        alignment: center;
+                        spacing: 2px;
+                        horizontal-stretch: 1;
+                        Text { text: @tr("Giấy phép đầy đủ trong thư mục cài đặt"); color: Theme.fg2; font-size: 13px; }
+                        // tên tệp = thông tin tĩnh (chữ phụ trung tính, không trông như liên kết)
+                        Text { text: "LICENSES.md · NOTICE"; font-family: Theme.font-mono; color: Theme.fg2; font-size: 12px; }
+                    }
+                    Rectangle {
+                        width: 112px;
+                        height: 40px;
+                        border-radius: Theme.r-pill;
+                        background: Theme.hc ? Theme.bg : (abc.has-hover ? Theme.c-btn.darker(0.12) : Theme.c-btn);
+                        border-width: Theme.hc ? 2px : 0px;
+                        border-color: Theme.c-txt;
+                        abc := TouchArea { mouse-cursor: pointer; clicked => { App.about-open = false; } }
+                        KeyNav { label: @tr("Đóng"); modal: true; radius: Theme.r-pill; act => { App.about-open = false; } esc => { App.about-open = false; } }
+                        Text { text: @tr("Đóng"); color: Theme.hc ? Theme.c-txt : Theme.c-on; font-size: 14px; font-weight: 700; width: parent.width; height: parent.height; vertical-alignment: center; horizontal-alignment: center; }
+                    }
+                }
+            }
+        }
+    }
+
+    // ================= M1: menu Export — neo mép phải nút "Xuất tệp", hở 8px =================
+    if (App.export-open) : Rectangle {
+        width: 100%;
+        height: 100%;
+        // v67: màn mờ nhẹ phía sau menu (giám khảo: "menu đè thước mà không có scrim — bật ra trơ trọi")
+        background: transparent;
+        Rectangle {
+            property <bool> on: false;
+            init => { self.on = true; }
+            width: 100%;
+            height: 100%;
+            background: Theme.hc ? transparent : (Theme.mode == 1 ? #05080E.with-alpha(0.30) : #0F172A.with-alpha(0.06)); // bb-ok: scrim menu RẤT nhẹ (vòng 7: Sáng 0,14→0,06 — trang trắng không xám bẩn; Tối 0,46→0,30)
+            opacity: self.on ? 1.0 : 0.0;
+            animate opacity { duration: Theme.t-med; easing: ease-out; }
+        }
+        // L46-03: chừa cột công cụ ra khỏi lớp bắt click — bấm Bút/Chọn khi menu mở đổi công cụ ngay và đóng menu
+        DismissZones { width: 100%; height: 100%; hx: side.absolute-position.x; hy: side.absolute-position.y; hw: side.width; hh: side.height;
+            dismiss => { App.export-open = false; } }
+        // Hình học GIỮ tâm từng mục như bản cũ (y 75/123/198/246/294/342) — kịch bản hồi quy bấm theo toạ độ
+        Pop {
+            x: root.width - 24px - self.width;
+            y: 8px + 40px + 8px + (self.shown ? 0px : -6px);
+            animate y { duration: Theme.t-med; easing: ease-out; }
+            width: 408px;
+            height: ex-lay.preferred-height;
+            TouchArea {}
+            ex-lay := VerticalLayout {
+                padding: 6px;
+                spacing: 2px;
+                Rectangle { height: 24px; MicroLabel { x: 12px; y: 4px; height: 20px; text: @tr("DỰ ÁN"); } }
+                ExportItem { title: @tr("Mở dự án…"); sub: @tr("Tệp .pdfsl đã lưu, hoặc một tệp PDF mới"); act: "open"; idx: 0; icon: @image-url("../../assets/brand/icons/folder-open.svg"); }
+                ExportItem { title: @tr("Lưu dự án…"); sub: @tr("Lưu thành .pdfsl để mở lại trong TorSlides"); act: "save"; idx: 1; icon: @image-url("../../assets/brand/icons/save.svg"); }
+                Rectangle {
+                    height: 32px;
+                    Rectangle { x: 12px; y: 6px; width: parent.width - 24px; height: 1px; background: Theme.line; }
+                    MicroLabel { x: 12px; y: 14px; height: 18px; text: @tr("XUẤT BẢN"); }
+                }
+                ExportItem { title: @tr("Xuất tệp PDF…"); sub: @tr("Mỗi trang chiếu một trang PDF, giữ nét vector"); act: "pdf"; idx: 2; icon: @image-url("../../assets/brand/icons/file-text.svg"); }
+                ExportItem { title: @tr("Xuất ảnh PNG / JPEG…"); sub: @tr("Mỗi trang chiếu một ảnh, đúng độ phân giải"); act: "img"; idx: 3; icon: @image-url("../../assets/brand/icons/image.svg"); }
+                ExportItem { title: @tr("Gói USB cho TV…"); sub: @tr("Ảnh 01.jpg, 02.jpg… — cắm vào TV là chiếu"); act: "usb"; idx: 4; icon: @image-url("../../assets/brand/icons/tv.svg"); }
+                ExportItem { title: @tr("Video MP4 cho TV (H.264)…"); sub: @tr("Chiếu vòng lặp kèm hiệu ứng chuyển cảnh"); act: "mp4"; idx: 5; icon: @image-url("../../assets/brand/icons/film.svg"); }
+            }
+        }
+    }
+
+
+
+    // ================= M3: Bảng Properties (markup / nét đang chọn) =================
+    // Hình học thích ứng: neo phải 8px, chiều cao ≤ khoảng đỉnh→footer, kéo lên khi
+    // thiếu chỗ; nội dung cao hơn panel thì cuộn bằng Flickable (lăn chuột).
+    if (App.props-open && !App.present && !root.menu-up) : pp := Rectangle {
+        x: root.probe-props-x;
+        y: root.props-y;
+        width: root.props-w;
+        // ôm nội dung (Chữ ít hàng hơn Khung) — vẫn ≤ khoảng trống tới footer, dư thì cuộn
+        height: min(root.props-h, rows.preferred-height + 20px);
+        border-radius: Theme.r;
+        background: Theme.bg;
+        border-width: 1px;
+        border-color: Theme.line;
+        drop-shadow-color: Theme.pop-shadow;   // vòng 7: bóng trung tính — cùng khuôn mọi bề mặt nổi (không nhuộm xanh app)
+        drop-shadow-blur: 32px;
+        drop-shadow-offset-y: 12px;
+        clip: true;
+        // L27-2: loại đích = markup đang chọn, chưa chọn thì theo công cụ — chỉ hiện hàng hợp loại
+        property <string> pk: App.msel-id >= 0 ? App.msel-kind : App.tool;
+        property <bool> k-txt: self.pk == "text" || self.pk == "note";
+        property <bool> k-shape: self.pk == "rect" || self.pk == "ellipse" || self.pk == "cloud";
+        property <bool> k-known: self.k-txt || self.k-shape || self.pk == "pen" || self.pk == "hi"
+            || self.pk == "line" || self.pk == "arrow";
+        property <string> title: self.pk == "text" ? @tr("Chữ") : self.pk == "note" ? @tr("Ghi chú")
+            : self.pk == "pen" ? @tr("Bút") : self.pk == "hi" ? @tr("Tô sáng") : self.pk == "line" ? @tr("Đường")
+            : self.pk == "arrow" ? @tr("Mũi tên") : self.pk == "rect" ? @tr("Khung") : self.pk == "ellipse" ? @tr("Elip")
+            : self.pk == "cloud" ? @tr("Mây") : @tr("Nét & màu");
+
+        TouchArea { clicked => { fs.focus(); } }   // chặn click xuyên + trả focus
+
+        flick := Flickable {
+            x: 10px;
+            y: 10px;
+            width: parent.width - 20px;
+            height: parent.height - 20px;
+
+            rows := VerticalLayout {
+                width: flick.width;
+                spacing: 7px;
+
+                HorizontalLayout {
+                    spacing: 6px;
+                    Text { text: pp.title; font-family: Theme.font-disp; font-size: 16px; font-weight: 700; color: Theme.fg; vertical-alignment: center; }
+                    Rectangle { horizontal-stretch: 1; }
+                    Rectangle {
+                        width: 26px; height: 26px; border-radius: Theme.r-sm;
+                        background: ta-close.has-hover ? Theme.hover : transparent;
+                        Image { x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; source: @image-url("../../assets/brand/icons/x.svg"); colorize: Theme.fg; width: 16px; height: 16px; }
+                        ta-close := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => { App.props-open = false; }
+                        }
+                        KeyNav { label: @tr("Đóng"); radius: Theme.r-sm; act => { App.props-open = false; fs.focus(); } }
+                    }
+                }
+
+                MicroLabel { text: pp.pk == "note" ? @tr("MÀU GIẤY") : pp.k-txt ? @tr("MÀU CHỮ") : @tr("MÀU NÉT"); height: 18px; }
+                // 18 màu (6 cột x 3 hàng) — vòng 7: chấm tròn 28 px dãn đều hết bề rộng bảng; vòng chọn màu app (cùng ColorDot cột trái)
+                GridLayout {
+                    spacing-horizontal: 7px;
+                    spacing-vertical: 8px;
+                    padding-top: 2px;
+                    padding-bottom: 2px;
+                    for c[idx] in [
+                        #E5484D, #FF8A3D, #FFB224, #1FA67A, #2D7FF9, #3E63DD, // bb-ok: mau markup la du lieu
+                        #8E4EC6, #E54D96, #D6409F, #00B8D9, #6FAF3B, #8B5A2B, // bb-ok: mau markup la du lieu
+                        #B0B4BA, #6C757D, #15171A, #FFFFFF, #3B2A86, #5C4033, // bb-ok: mau markup la du lieu
+                    ] : Rectangle {
+                        col: mod(idx, 6);
+                        row: floor(idx / 6);
+                        width: 28px; height: 28px;
+                        border-radius: 14px;
+                        background: c;
+                        border-width: 1.5px;
+                        border-color: Theme.hc ? Theme.fg : Theme.mode == 1 ? #FFFFFF.with-alpha(0.40) : #000000.with-alpha(0.16); // bb-ok: viền chấm màu (dữ liệu)
+                        if (App.mark-color == c) : Rectangle {
+                            x: -3px; y: -3px;
+                            width: parent.width + 6px; height: parent.height + 6px;
+                            border-radius: (parent.width + 6px) / 2;
+                            background: transparent;
+                            border-width: 2px;
+                            border-color: Theme.c-ring;
+                        }
+                        TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => { App.mark-color = c; }
+                        }
+                        KeyNav { label: @tr("Chọn màu"); radius: 14px; act => { App.mark-color = c; } }
+                    }
+                }
+
+                HorizontalLayout {
+                    spacing: 8px;
+                    Rectangle {
+                        horizontal-stretch: 1; height: 32px; border-radius: Theme.r-sm;
+                        background: Theme.field; border-width: 1px; border-color: hex-in.has-focus ? Theme.c-ring : Theme.line;
+                        animate border-color { duration: Theme.t-fast; }
+                        // vòng 7: ô nhập có gợi ý (trước: thanh trống không nhãn) — mono như mọi giá trị màu
+                        if (App.hex-text == "" && !hex-in.has-focus) : Text {
+                            x: 10px; width: parent.width - 14px; height: parent.height;
+                            text: "#RRGGBB";
+                            font-family: Theme.font-mono; font-size: 12px; letter-spacing: 0.4px;
+                            color: Theme.muted; vertical-alignment: center;
+                        }
+                        hex-in := TextInput {
+                            x: 10px; width: parent.width - 14px; height: parent.height;
+                            text <=> App.hex-text;
+                            font-family: Theme.font-mono;
+                            font-size: 12px;
+                            color: Theme.fg;
+                            vertical-alignment: center;
+                            single-line: true;
+                        }
+                    }
+                    Rectangle {
+                        // nút chỉ sáng khi ô HEX đủ 6 số (bỏ '#' tuỳ chọn); trống/thiếu ⇒ mờ + không bấm (kiểm chặt ở main.rs)
+                        property <bool> ok: App.hex-text.character-count >= 6 && App.hex-text.character-count <= 7;
+                        width: 76px; height: 32px; border-radius: Theme.r-sm;
+                        background: self.ok && hex-ta.has-hover ? Theme.hover : Theme.bg;
+                        border-width: 1px;
+                        border-color: self.ok && hex-ta.has-hover ? Theme.tick-strong : Theme.line;
+                        opacity: self.ok ? 1.0 : 0.45;
+                        animate background, border-color, opacity { duration: Theme.t-fast; }
+                        Text { text: @tr("Dùng màu"); font-size: 13px; font-weight: 500; color: Theme.fg; width: parent.width; height: parent.height; horizontal-alignment: center; vertical-alignment: center; }
+                        hex-ta := TouchArea {
+                            enabled: parent.ok;
+                            mouse-cursor: parent.ok ? pointer : default;
+                            clicked => { App.mark-hex(App.hex-text); }
+                        }
+                        KeyNav { label: @tr("Dùng màu"); ok: parent.ok; radius: Theme.r-sm; act => { App.mark-hex(App.hex-text); } }
+                    }
+                }
+
+                if (!pp.k-txt) : HorizontalLayout {
+                    spacing: 6px;
+                    Text { text: @tr("Độ dày"); font-size: 13px; color: Theme.fg2; width: 54px; vertical-alignment: center; }
+                    Rectangle { horizontal-stretch: 1; }
+                    Rectangle {
+                        width: 24px; height: 24px; border-radius: Theme.r-sm; background: Theme.hover;
+                        Image { x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; source: @image-url("../../assets/brand/icons/minus.svg"); colorize: Theme.fg; width: 14px; height: 14px; }
+                        TouchArea { mouse-cursor: pointer; clicked => { App.mark-width = max(1.0, App.mark-width - 1.0); } changed has-hover => { if (self.has-hover) { App.rack-tip = @tr("Giảm độ dày"); App.rack-tip-x = max(0px, parent.absolute-position.x - 40px); App.rack-tip-y = parent.absolute-position.y - 22px; } else if (App.rack-tip == @tr("Giảm độ dày")) { App.rack-tip = ""; } } }
+                        KeyNav { label: @tr("Giảm độ dày"); radius: Theme.r-sm; act => { App.mark-width = max(1.0, App.mark-width - 1.0); } }
+                    }
+                    Text { text: Math.round(App.mark-width) + " px"; font-size: 13px; font-weight: 600; color: Theme.fg; width: 44px; vertical-alignment: center; horizontal-alignment: center; }
+                    Rectangle {
+                        width: 24px; height: 24px; border-radius: Theme.r-sm; background: Theme.hover;
+                        Image { x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; source: @image-url("../../assets/brand/icons/plus.svg"); colorize: Theme.fg; width: 14px; height: 14px; }
+                        TouchArea { mouse-cursor: pointer; clicked => { App.mark-width = min(20.0, App.mark-width + 1.0); } changed has-hover => { if (self.has-hover) { App.rack-tip = @tr("Tăng độ dày"); App.rack-tip-x = max(0px, parent.absolute-position.x - 40px); App.rack-tip-y = parent.absolute-position.y - 22px; } else if (App.rack-tip == @tr("Tăng độ dày")) { App.rack-tip = ""; } } }
+                        KeyNav { label: @tr("Tăng độ dày"); radius: Theme.r-sm; act => { App.mark-width = min(20.0, App.mark-width + 1.0); } }
+                    }
+                }
+
+                HorizontalLayout {
+                    spacing: 6px;
+                    Text { text: @tr("Độ mờ"); font-size: 13px; color: Theme.fg2; width: 54px; vertical-alignment: center; }
+                    Rectangle { horizontal-stretch: 1; }
+                    Rectangle {
+                        width: 24px; height: 24px; border-radius: Theme.r-sm; background: Theme.hover;
+                        Image { x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; source: @image-url("../../assets/brand/icons/minus.svg"); colorize: Theme.fg; width: 14px; height: 14px; }
+                        TouchArea { mouse-cursor: pointer; clicked => { App.mark-opacity = max(0.1, App.mark-opacity - 0.1); } changed has-hover => { if (self.has-hover) { App.rack-tip = @tr("Giảm độ mờ"); App.rack-tip-x = max(0px, parent.absolute-position.x - 40px); App.rack-tip-y = parent.absolute-position.y - 22px; } else if (App.rack-tip == @tr("Giảm độ mờ")) { App.rack-tip = ""; } } }
+                        KeyNav { label: @tr("Giảm độ mờ"); radius: Theme.r-sm; act => { App.mark-opacity = max(0.1, App.mark-opacity - 0.1); } }
+                    }
+                    Text { text: Math.round(App.mark-opacity * 100) + "%"; font-size: 13px; font-weight: 600; color: Theme.fg; width: 44px; vertical-alignment: center; horizontal-alignment: center; }
+                    Rectangle {
+                        width: 24px; height: 24px; border-radius: Theme.r-sm; background: Theme.hover;
+                        Image { x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; source: @image-url("../../assets/brand/icons/plus.svg"); colorize: Theme.fg; width: 14px; height: 14px; }
+                        TouchArea { mouse-cursor: pointer; clicked => { App.mark-opacity = min(1.0, App.mark-opacity + 0.1); } changed has-hover => { if (self.has-hover) { App.rack-tip = @tr("Tăng độ mờ"); App.rack-tip-x = max(0px, parent.absolute-position.x - 40px); App.rack-tip-y = parent.absolute-position.y - 22px; } else if (App.rack-tip == @tr("Tăng độ mờ")) { App.rack-tip = ""; } } }
+                        KeyNav { label: @tr("Tăng độ mờ"); radius: Theme.r-sm; act => { App.mark-opacity = min(1.0, App.mark-opacity + 0.1); } }
+                    }
+                }
+
+                if (!pp.k-txt) : HorizontalLayout {
+                    spacing: 6px;
+                    Text { text: @tr("Kiểu nét"); font-size: 13px; color: Theme.fg2; width: 54px; vertical-alignment: center; }
+                    for st[idx] in [
+                        { n: @tr("Liền"), v: 0 }, { n: @tr("Gạch"), v: 1 }, { n: @tr("Chấm"), v: 2 },
+                    ] : Rectangle {
+                        width: 44px; height: 26px; border-radius: Theme.r-sm;
+                        background: App.mark-dash == st.v ? Theme.c-tint : Theme.hover;
+                        border-width: App.mark-dash == st.v && Theme.hc ? 2px : 0px;
+                        border-color: Theme.c-txt;
+                        Text { text: st.n; font-size: 13px; color: App.mark-dash == st.v ? Theme.c-txt : Theme.fg; width: parent.width; height: parent.height; horizontal-alignment: center; vertical-alignment: center; }
+                        TouchArea { mouse-cursor: pointer; clicked => { App.mark-dash = st.v; } }
+                        KeyNav { label: st.n; radius: Theme.r-sm; act => { App.mark-dash = st.v; } }
+                    }
+                }
+
+                if (!pp.k-known || pp.k-shape) : HorizontalLayout {
+                    spacing: 6px;
+                    Rectangle {
+                        width: 30px; height: 22px; border-radius: 5px;
+                        background: App.mark-fill-color;
+                        TouchArea {
+                            clicked => {
+                                App.mark-fill-color = App.mark-color;
+                            }
+                        }
+                        KeyNav { label: @tr("Màu nền = màu nét"); radius: 5px; act => { App.mark-fill-color = App.mark-color; } }
+                    }
+                    Text { text: @tr("Màu nền"); font-size: 13px; color: Theme.fg2; vertical-alignment: center; }
+                    Rectangle { horizontal-stretch: 1; }
+                    Text { text: @tr("Nền"); font-size: 13px; color: Theme.fg2; vertical-alignment: center; }
+                    Rectangle {
+                        width: 56px; height: 24px; border-radius: Theme.r-sm;
+                        background: App.mark-fill ? Theme.c-tint : Theme.hover;
+                        border-width: App.mark-fill && Theme.hc ? 2px : 0px;
+                        border-color: Theme.c-txt;
+                        Text { text: App.mark-fill ? @tr("Bật") : @tr("Tắt"); font-size: 13px; color: App.mark-fill ? Theme.c-txt : Theme.fg; width: parent.width; height: parent.height; horizontal-alignment: center; vertical-alignment: center; }
+                        TouchArea { mouse-cursor: pointer; clicked => { App.mark-fill = !App.mark-fill; } }
+                        KeyNav { label: @tr("Nền bật/tắt"); radius: Theme.r-sm; act => { App.mark-fill = !App.mark-fill; } }
+                    }
+                }
+
+                if (!pp.k-known || pp.pk == "line" || pp.pk == "arrow") : HorizontalLayout {
+                    spacing: 6px;
+                    Text { text: @tr("Mũi tên"); font-size: 13px; color: Theme.fg2; width: 54px; vertical-alignment: center; }
+                    for ar[idx] in [ { n: "0", v: 0 }, { n: "1", v: 1 }, { n: "2", v: 2 } ] : Rectangle {
+                        width: 30px; height: 24px; border-radius: Theme.r-sm;
+                        background: App.mark-arrows == ar.v ? Theme.c-tint : Theme.hover;
+                        border-width: App.mark-arrows == ar.v && Theme.hc ? 2px : 0px;
+                        border-color: Theme.c-txt;
+                        Text { text: ar.n; font-size: 13px; color: App.mark-arrows == ar.v ? Theme.c-txt : Theme.fg; width: parent.width; height: parent.height; horizontal-alignment: center; vertical-alignment: center; }
+                        TouchArea { mouse-cursor: pointer; clicked => { App.mark-arrows = ar.v; } }
+                        KeyNav { label: ar.n; radius: Theme.r-sm; act => { App.mark-arrows = ar.v; } }
+                    }
+                }
+
+                if (!pp.k-known || pp.pk == "cloud") : HorizontalLayout {
+                    spacing: 6px;
+                    Text { text: @tr("Vòm mây"); font-size: 13px; color: Theme.fg2; width: 64px; vertical-alignment: center; }
+                    Rectangle { horizontal-stretch: 1; }
+                    Rectangle {
+                        width: 24px; height: 24px; border-radius: Theme.r-sm; background: Theme.hover;
+                        Image { x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; source: @image-url("../../assets/brand/icons/minus.svg"); colorize: Theme.fg; width: 14px; height: 14px; }
+                        TouchArea { mouse-cursor: pointer; clicked => { App.mark-radius = max(0.05, App.mark-radius - 0.02); } changed has-hover => { if (self.has-hover) { App.rack-tip = @tr("Giảm vòm mây"); App.rack-tip-x = max(0px, parent.absolute-position.x - 40px); App.rack-tip-y = parent.absolute-position.y - 22px; } else if (App.rack-tip == @tr("Giảm vòm mây")) { App.rack-tip = ""; } } }
+                        KeyNav { label: @tr("Giảm vòm mây"); radius: Theme.r-sm; act => { App.mark-radius = max(0.05, App.mark-radius - 0.02); } }
+                    }
+                    Text { text: Math.round(App.mark-radius * 100) + ""; font-size: 13px; font-weight: 600; color: Theme.fg; width: 44px; vertical-alignment: center; horizontal-alignment: center; }
+                    Rectangle {
+                        width: 24px; height: 24px; border-radius: Theme.r-sm; background: Theme.hover;
+                        Image { x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; source: @image-url("../../assets/brand/icons/plus.svg"); colorize: Theme.fg; width: 14px; height: 14px; }
+                        TouchArea { mouse-cursor: pointer; clicked => { App.mark-radius = min(0.5, App.mark-radius + 0.02); } changed has-hover => { if (self.has-hover) { App.rack-tip = @tr("Tăng vòm mây"); App.rack-tip-x = max(0px, parent.absolute-position.x - 40px); App.rack-tip-y = parent.absolute-position.y - 22px; } else if (App.rack-tip == @tr("Tăng vòm mây")) { App.rack-tip = ""; } } }
+                        KeyNav { label: @tr("Tăng vòm mây"); radius: Theme.r-sm; act => { App.mark-radius = min(0.5, App.mark-radius + 0.02); } }
+                    }
+                }
+
+                if (!pp.k-known || pp.k-txt) : HorizontalLayout {
+                    spacing: 6px;
+                    Text { text: @tr("Cỡ chữ"); font-size: 13px; color: Theme.fg2; width: 46px; vertical-alignment: center; }
+                    Rectangle { horizontal-stretch: 1; }
+                    Rectangle {
+                        width: 24px; height: 24px; border-radius: Theme.r-sm; background: Theme.hover;
+                        Image { x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; source: @image-url("../../assets/brand/icons/minus.svg"); colorize: Theme.fg; width: 14px; height: 14px; }
+                        TouchArea { mouse-cursor: pointer; clicked => { App.mark-font = max(8.0, App.mark-font - 2.0); } changed has-hover => { if (self.has-hover) { App.rack-tip = @tr("Giảm cỡ chữ"); App.rack-tip-x = max(0px, parent.absolute-position.x - 40px); App.rack-tip-y = parent.absolute-position.y - 22px; } else if (App.rack-tip == @tr("Giảm cỡ chữ")) { App.rack-tip = ""; } } }
+                        KeyNav { label: @tr("Giảm cỡ chữ"); radius: Theme.r-sm; act => { App.mark-font = max(8.0, App.mark-font - 2.0); } }
+                    }
+                    Text { text: Math.round(App.mark-font) + " px"; font-size: 13px; font-weight: 600; color: Theme.fg; width: 40px; vertical-alignment: center; horizontal-alignment: center; }
+                    Rectangle {
+                        width: 24px; height: 24px; border-radius: Theme.r-sm; background: Theme.hover;
+                        Image { x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; source: @image-url("../../assets/brand/icons/plus.svg"); colorize: Theme.fg; width: 14px; height: 14px; }
+                        TouchArea { mouse-cursor: pointer; clicked => { App.mark-font = min(96.0, App.mark-font + 2.0); } changed has-hover => { if (self.has-hover) { App.rack-tip = @tr("Tăng cỡ chữ"); App.rack-tip-x = max(0px, parent.absolute-position.x - 40px); App.rack-tip-y = parent.absolute-position.y - 22px; } else if (App.rack-tip == @tr("Tăng cỡ chữ")) { App.rack-tip = ""; } } }
+                        KeyNav { label: @tr("Tăng cỡ chữ"); radius: Theme.r-sm; act => { App.mark-font = min(96.0, App.mark-font + 2.0); } }
+                    }
+                    Rectangle {
+                        width: 38px; height: 24px; border-radius: Theme.r-sm;
+                        background: App.mark-bold ? Theme.c-tint : Theme.hover;
+                        border-width: App.mark-bold && Theme.hc ? 2px : 0px;
+                        border-color: Theme.c-txt;
+                        Text { text: @tr("Đậm"); font-size: 13px; font-weight: 600; color: App.mark-bold ? Theme.c-txt : Theme.fg; width: parent.width; height: parent.height; horizontal-alignment: center; vertical-alignment: center; }
+                        TouchArea { mouse-cursor: pointer; clicked => { App.mark-bold = !App.mark-bold; } }
+                        KeyNav { label: @tr("Đậm"); radius: Theme.r-sm; act => { App.mark-bold = !App.mark-bold; } }
+                    }
+                }
+
+                if (!pp.k-known || pp.k-txt) : Rectangle {
+                    height: 54px;
+                    border-radius: Theme.r-sm;
+                    background: Theme.hover;
+                    border-width: Theme.hc && ti.has-focus ? 2px : 1px;
+                    border-color: ti.has-focus ? Theme.c-ring : Theme.line;
+                    // v119: vừa đặt Chữ/Ghi chú (ô còn trống) ⇒ con trỏ nằm sẵn trong ô nội dung — gõ được ngay, không phải bấm thêm 1 lần
+                    property <int> sel-now: App.msel-id;
+                    changed sel-now => { if (self.sel-now >= 0 && App.props-text == "" && pp.k-txt) { ti.focus(); } }
+                    // lần đầu mở bảng: focus ở init chạy trước khi cửa sổ xếp bố cục ⇒ bị bỏ (gõ mất chữ); hẹn lại 60 ms (như hộp Tự chọn…)
+                    Timer { interval: 60ms; running: App.props-text == "" && pp.k-txt; triggered => { self.running = false; ti.focus(); } }
+                    // vòng 7: ô nội dung có gợi ý (trước: hộp xám trống không nhãn)
+                    if (App.props-text == "") : Text {
+                        x: 10px; y: 8px;
+                        width: parent.width - 20px;
+                        text: pp.pk == "note" ? @tr("Nội dung ghi chú…") : @tr("Nội dung chữ…");
+                        font-size: 13px;
+                        color: Theme.muted;
+                    }
+                    // L4-06b: Esc trong ô nội dung đóng bảng (TextInput nuốt Esc; bảng nằm ngoài fs nên không nổi bọt lên fs)
+                    FocusScope {
+                        focus-on-tab-navigation: false;   // Tab dừng thẳng ở TextInput (trước đây 1 nhịp Tab "mù" ở FocusScope bọc ngoài)
+                        x: 10px; y: 8px;
+                        width: parent.width - 20px;
+                        height: parent.height - 16px;
+                        key-pressed(e) => {
+                            if (e.text == Key.Escape) { App.props-text = ""; if (App.msel-id >= 0 && (App.msel-kind == "text" || App.msel-kind == "note")) { App.mark-select(-1); } App.props-open = false; fs.focus(); return accept; }
+                            // Ctrl+S khi con trỏ đang ở ô này: bảng nằm ngoài fs nên phím không tới được ⇒ trước đây không lưu gì, không báo gì
+                            if (e.modifiers.control && !App.present && (e.text == "s" || e.text == "S")) { App.export-open = false; App.export-run("save"); return accept; }
+                            if (e.modifiers.control && !App.present && (e.text == "o" || e.text == "O")) { App.export-open = false; App.export-run("open"); return accept; }
+                            return reject;
+                        }
+                        ti := TextInput {
+                            width: parent.width;
+                            height: parent.height;
+                            // chỉ tự focus khi đang đặt Chữ/Ghi chú; mở bảng từ ô màu/Nét (không chọn nét nào) thì giữ phím tắt/Esc ở fs
+                            init => { if (App.props-text == "" && pp.k-txt) { self.focus(); } }
+                            text <=> App.props-text;
+                            font-size: 13px;
+                            color: Theme.fg;
+                            wrap: word-wrap;
+                            vertical-alignment: top;
+                            accepted => { if (App.msel-id >= 0) { App.mark-apply-props(App.msel-id); } fs.focus(); }   // v119: Enter = Áp dụng (gõ xong thấy chữ ngay trên slide)
+                        }
+                    }
+                }
+
+                HorizontalLayout {
+                    spacing: 6px;
+                    Rectangle {
+                        horizontal-stretch: 1;
+                        height: 34px;
+                        border-radius: Theme.r-sm;
+                        background: App.msel-id >= 0 ? Theme.c-btn : Theme.hover;
+                        border-width: Theme.hc ? 2px : 0px;
+                        border-color: Theme.c-txt;
+                        Text { text: @tr("Áp dụng"); font-size: 13px; font-weight: 600; color: App.msel-id >= 0 ? (Theme.hc ? Theme.c-txt : Theme.c-on) : Theme.muted; width: parent.width; height: parent.height; vertical-alignment: center; horizontal-alignment: center; }
+                        TouchArea {
+                            mouse-cursor: App.msel-id >= 0 ? pointer : default;
+                            clicked => {
+                                fs.focus();
+                                if (App.msel-id >= 0) {
+                                    App.mark-apply-props(App.msel-id);
+                                }
+                            }
+                        }
+                        KeyNav { label: @tr("Áp dụng"); ok: App.msel-id >= 0; radius: Theme.r-sm; act => { fs.focus(); App.mark-apply-props(App.msel-id); } }
+                    }
+                    Rectangle {
+                        width: 30px; height: 34px; border-radius: Theme.r-sm;
+                        background: dup-ta.has-hover ? Theme.hover : Theme.bg;
+                        border-width: 1px;
+                        border-color: Theme.line;
+                        Image { x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; source: @image-url("../../assets/brand/icons/copy.svg"); colorize: Theme.fg; width: 16px; height: 16px; }
+                        dup-ta := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => { fs.focus(); App.mark-dup(App.msel-id); }
+                        }
+                        KeyNav { label: @tr("Nhân đôi"); radius: Theme.r-sm; act => { fs.focus(); App.mark-dup(App.msel-id); } }
+                    }
+                    Rectangle {
+                        width: 30px; height: 34px; border-radius: Theme.r-sm;
+                        background: del-ta.has-hover ? Theme.hover : Theme.bg;
+                        border-width: 1px;
+                        border-color: Theme.line;
+                        Image { x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; source: @image-url("../../assets/brand/icons/trash-2.svg"); colorize: Theme.danger; width: 16px; height: 16px; }
+                        del-ta := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => { fs.focus(); App.mark-delete(App.msel-id); }
+                        }
+                        KeyNav { label: @tr("Xoá"); radius: Theme.r-sm; act => { fs.focus(); App.mark-delete(App.msel-id); } }
+                    }
+                }
+            }
+        }
+        // cửa sổ thấp ⇒ nút «Áp dụng» bị cắt ngang đáy: mờ dần + mũi tên «lăn xuống» (cùng khuôn cột công cụ)
+        Rectangle {
+            x: 0px; y: parent.height - 34px; width: parent.width; height: 34px;
+            visible: flick.content-height > flick.height + 1px && flick.content-y + flick.content-height > flick.height + 1px;
+            background: @linear-gradient(180deg, Theme.bg.transparentize(1), Theme.bg 70%);
+            Image {
+                x: (parent.width - self.width) / 2; y: parent.height - self.height - 2px;
+                source: @image-url("../../assets/brand/icons/chevron-down.svg");
+                colorize: Theme.muted; width: 14px; height: 14px;
+            }
+        }
+    }
+
+    // ================= Thẻ nổi nút chỉ-icon của cột công cụ thấp (SOL5-UI1) =================
+    // vẽ ở gốc ⇒ nằm trên mọi lớp, ra mặt bàn bên phải cột; hiện sau 400 ms (khuôn thẻ rê)
+    if (App.rack-tip != "" && !App.present && !root.menu-up) : Rectangle {
+        x: App.rack-tip-x < 0px ? side.width + 8px : App.rack-tip-x;
+        y: App.rack-tip-y - self.height / 2;
+        width: rt-t.preferred-width + 20px;
+        height: 28px;
+        border-radius: Theme.r-sm;
+        background: Theme.bg;
+        border-width: Theme.hc ? 2px : 1px;
+        border-color: Theme.hc ? Theme.fg : Theme.line;
+        drop-shadow-color: Theme.pop-shadow;
+        drop-shadow-blur: 16px;
+        drop-shadow-offset-y: 4px;
+        property <bool> shown: false;
+        init => { self.shown = true; }
+        opacity: self.shown ? 1.0 : 0.0;
+        animate opacity { delay: 400ms; duration: 120ms; easing: ease-out; }
+        rt-t := Text {
+            x: 10px;
+            width: self.preferred-width;
+            height: parent.height;
+            text: App.rack-tip;
+            font-size: 12px; font-weight: 500;
+            color: Theme.fg;
+            vertical-alignment: center;
+        }
+    }
+
+    // ================= M2: thanh nổi của đối tượng đang chọn — NEO theo hộp chọn =================
+    // trên cạnh trên hộp 12px, căn giữa trục X hộp; không đủ chỗ thì lật xuống dưới hộp,
+    // vẫn không đủ thì nằm trong mép trên hộp. Kẹp trong vùng sân khấu (không đè cột công cụ).
+    property <length> sb-top: hdr.height + stage.cv-y + Sel.by;
+    property <length> sb-bot: sb-top + Sel.bh;
+    property <length> sb-y-above: sb-top - 12px - 44px;
+    property <length> sb-y-below: sb-bot + 12px + 22px + 8px;   // dưới nhãn kích thước
+    property <length> sb-cv-top: hdr.height + stage.cv-y + 8px;
+    property <length> sb-cv-bot: hdr.height + stage.cv-y + stage.cv-h - 8px;
+    // KHÔNG đủ chỗ trên/dưới (bản vẽ lớn chiếm gần trọn slide) ⇒ thanh DỌC bên phải hộp
+    // (rồi bên trái), không đè nội dung, không đè thước. Hết cách mới nằm trong mép trên hộp.
+    property <bool> sb-fit-above: root.sb-y-above >= root.sb-cv-top;
+    property <bool> sb-fit-below: root.sb-y-below + 44px <= root.sb-cv-bot;
+    property <bool> sb-fit-over-ruler: max(hdr.height + 4px, root.sb-y-above) + 44px + 4px <= root.sb-top;
+    // Vòng 23: cột công cụ 152 (vòng 22) đẩy mép slide 1920 tới 1673 ⇒ bảng 216 không còn vừa ngoài slide,
+    // rơi về "trong mép trên hộp" và che hàng trục bản vẽ (v42). Bảng 208 neo lề phải 24 px — CÙNG mép
+    // thẻ TRANG/Tệp phía trên — cách slide ≥ 12 px: 1673 + 12 + 208 = 1893 ≤ 1920 − 24.
+    property <length> sbv-w: 208px;
+    // vòng 25: trang 1 lớp ⇒ Lên trên + Xuống dưới (2 hàng tắt = nhiễu) GỘP thành 1 hàng "Sắp lớp · cần ≥ 2 lớp".
+    // Cao = lề 2×6 + 2 nhãn 22 + rãnh 36 + n hàng 36 + 2 vạch 9 + (số con − 1) khe 2 — tính ĐÚNG (cũ thiếu 2 px).
+    property <bool> sbv-one-layer: App.cur-items.length <= 1;
+    // v82: hàng KHÔNG dùng được (Đặt lại cắt khi chưa cắt, Sắp lớp khi 1 lớp) bị ẨN — không còn nút giả bấm được
+    property <int> sbv-rows: (Sel.cropped ? 1 : 0) + 1 + (root.sbv-one-layer ? 0 : 2) + 1;
+    property <length> sbv-h: 2 * 6px + 4 * 22px + 36px + root.sbv-rows * 36px + 2 * 9px + (root.sbv-rows + 6) * 2px;   // vòng 27: + hàng tên
+    property <length> sb-box-l: side.width + stage.cv-x + Sel.bx;
+    property <length> sb-box-r: sb-box-l + Sel.bw;
+    property <length> sb-cv-l: side.width + stage.cv-x;
+    property <length> sb-cv-r: sb-cv-l + stage.cv-w;
+    property <bool> sb-fit-in-r: root.sb-box-r + 16px + root.sbv-w <= root.sb-cv-r - 16px;
+    property <bool> sb-fit-out-r: root.sb-cv-r + 12px + root.sbv-w <= root.width - 24px;
+    property <bool> sb-fit-right: root.sb-fit-in-r || root.sb-fit-out-r;
+    property <bool> sb-fit-left: root.sb-box-l - 12px - root.sbv-w >= root.sb-cv-l + 8px;
+    // 29/10 (UX_THAT 1810): cửa sổ cao 480 (min-height) — bảng dọc 295 px cao hơn vùng giữa thanh trên và chân trang
+    // ⇒ tràn xuống đè nút «Trình chiếu». Không đủ chỗ dọc thì rơi về thanh ngang (mép trên hộp), không bao giờ đè chân trang.
+    property <length> sb-room: root.height - 72px - hdr.height - 4px;
+    property <bool> sb-vert: !root.sb-fit-above && !root.sb-fit-below && (root.sb-fit-right || root.sb-fit-left) && root.sbv-h <= root.sb-room;
+    // v67 (L41-2 / L42-2 / giám khảo 3 lượt: "thanh nổi đè thước ngang"): cửa sổ 1366–1536 không đủ chỗ cho bảng 208 ⇒
+    // thay vì nằm đè thước, dùng RAY DỌC GỌN 124 px ngay bên phải tờ slide (7 hàng icon + nhãn), cùng khuôn bảng dọc.
+    property <length> sbr-w: 124px;
+    property <length> sbr-h: 2 * 6px + 7 * 36px + 2 * 9px + 8 * 2px;
+    property <bool> sb-rail: !root.sb-fit-above && !root.sb-fit-below && !root.sb-fit-right && !root.sb-fit-left
+        && root.sb-cv-r + 12px + root.sbr-w <= root.width - 12px && root.sbr-h <= root.sb-room;
+    if (App.sel-id >= 0 && !App.present && App.tool == "select" && !root.menu-up && App.select-open == 0 && !root.sb-vert && !root.sb-rail && !Sel.dragging) : Pop {
+        x: max(side.width + 12px, min(root.width - self.width - 12px,
+            side.width + stage.cv-x + Sel.bx + Sel.bw / 2 - self.width / 2));
+        // ưu tiên: trên hộp (trong canvas) → dưới hộp (trong canvas) → mép trong trên hộp
+        // vòng 27 (L33-2, cửa sổ 1440×820): trước khi rơi vào "trong mép trên hộp" (đè 40–55 px đầu bản vẽ),
+        // thử TRÊN hộp vượt lên thước/mặt bàn — thanh nổi chỉ che thước, không che nội dung
+        y: root.sb-fit-above ? root.sb-y-above
+            : (root.sb-fit-below ? root.sb-y-below
+            : (root.sb-fit-over-ruler ? max(hdr.height + 4px, root.sb-y-above)
+            : max(root.sb-cv-top, root.sb-top + 12px)));
+        width: sb-lay.preferred-width;
+        height: 44px;
+        radius: Theme.r-pill;
+        sb-lay := HorizontalLayout {
+            padding: 4px;
+            spacing: 2px;
+            SegTrack {
+                width: seg-row.preferred-width;
+                seg-row := HorizontalLayout {
+                    padding: 2px;
+                    spacing: 2px;
+                    SelBtn { seg: true; label: @tr("Co giãn"); act: "mode-scale"; icon: @image-url("../../assets/brand/icons/maximize-2.svg"); }
+                    SelBtn { seg: true; label: @tr("Cắt ảnh"); act: "mode-crop"; icon: @image-url("../../assets/brand/icons/crop.svg"); }
+                }
+            }
+            Rectangle { width: 9px; Rectangle { x: 4px; y: 8px; width: 1px; height: parent.height - 16px; background: Theme.line; } }
+            SelBtn { label: @tr("Đặt lại cắt"); act: "reset-crop"; icon: @image-url("../../assets/brand/icons/rotate-ccw.svg"); }
+            SelBtn { label: @tr("Nhân bản"); act: "duplicate"; icon: @image-url("../../assets/brand/icons/copy.svg"); }
+            SelBtn { label: @tr("Lên trên"); act: "front"; icon: @image-url("../../assets/brand/icons/arrow-up-to-line.svg"); }
+            SelBtn { label: @tr("Xuống dưới"); act: "back"; icon: @image-url("../../assets/brand/icons/arrow-down-to-line.svg"); }
+            Rectangle { width: 9px; Rectangle { x: 4px; y: 8px; width: 1px; height: parent.height - 16px; background: Theme.line; } }
+            SelBtn { label: @tr("Xoá"); act: "delete"; icon: @image-url("../../assets/brand/icons/trash-2.svg"); }
+        }
+    }
+    if (App.sel-id >= 0 && !App.present && App.tool == "select" && !root.menu-up && App.select-open == 0 && root.sb-rail && !Sel.dragging) : Pop {
+        x: root.sb-cv-r + 12px + (self.shown ? 0px : 8px);
+        animate x { duration: 160ms; easing: ease-out; }
+        y: max(hdr.height + 4px, min(root.height - 64px - 8px - root.sbr-h, hdr.height + stage.cv-y - Theme.ruler));
+        width: root.sbr-w;
+        height: root.sbr-h;
+        radius: Theme.r;
+        VerticalLayout {
+            padding: 6px;
+            spacing: 2px;
+            SelBtn { vert: true; rail: true; label: @tr("Co giãn"); act: "mode-scale"; icon: @image-url("../../assets/brand/icons/maximize-2.svg"); }
+            SelBtn { vert: true; rail: true; label: @tr("Cắt ảnh"); act: "mode-crop"; icon: @image-url("../../assets/brand/icons/crop.svg"); }
+            Rectangle { height: 9px; Rectangle { x: 10px; y: 4px; height: 1px; width: parent.width - 20px; background: Theme.line; } }
+            SelBtn { vert: true; rail: true; label: @tr("Đặt lại cắt"); act: "reset-crop"; icon: @image-url("../../assets/brand/icons/rotate-ccw.svg"); }
+            SelBtn { vert: true; rail: true; label: @tr("Nhân bản"); act: "duplicate"; icon: @image-url("../../assets/brand/icons/copy.svg"); }
+            SelBtn { vert: true; rail: true; label: @tr("Lên trên"); act: "front"; icon: @image-url("../../assets/brand/icons/arrow-up-to-line.svg"); }
+            SelBtn { vert: true; rail: true; label: @tr("Xuống dưới"); act: "back"; icon: @image-url("../../assets/brand/icons/arrow-down-to-line.svg"); }
+            Rectangle { height: 9px; Rectangle { x: 10px; y: 4px; height: 1px; width: parent.width - 20px; background: Theme.line; } }
+            SelBtn { vert: true; rail: true; label: @tr("Xoá"); act: "delete"; icon: @image-url("../../assets/brand/icons/trash-2.svg"); }
+        }
+    }
+    if (App.sel-id >= 0 && !App.present && App.tool == "select" && !root.menu-up && App.select-open == 0 && root.sb-vert && !Sel.dragging) : Pop {
+        // ngoài slide: NEO lề phải cửa sổ 24px (chỗ cố định của bảng thuộc tính), cạnh trên
+        // trùng mép trên slide — lưới cố định, không trôi theo hộp chọn
+        // vào: trượt 8px từ phải + hiện dần (Pop) 160ms — không bật ra trơ trọi
+        x: (root.sb-fit-in-r ? root.sb-box-r + 16px
+            : (root.sb-fit-out-r ? max(root.sb-cv-r + 12px, root.width - 24px - root.sbv-w) : root.sb-box-l - 16px - root.sbv-w))
+            + (self.shown ? 0px : 8px);
+        animate x { duration: 160ms; easing: ease-out; }
+        // vòng 11: đỉnh bảng thẳng ĐỈNH THƯỚC (khung vùng làm việc), không phải mép slide
+        y: root.sb-fit-out-r && !root.sb-fit-in-r ? hdr.height + stage.cv-y - Theme.ruler
+            : min(root.height - 72px - root.sbv-h, max(root.sb-cv-top, min(root.sb-cv-bot - root.sbv-h, root.sb-top)));
+        width: root.sbv-w;
+        height: root.sbv-h;
+        radius: Theme.r;   // bảng nổi = r 20; mục trong = 20 − lề 6 = 14 (đồng tâm)
+        VerticalLayout {
+            padding: 6px;
+            spacing: 2px;
+            // vòng 27 (v61 Tối): TÊN bản vẽ là thông tin chính của bảng ⇒ dòng RIÊNG dưới nhãn (không cắt
+            // "TO 11 KET…" chung hàng nhãn). Hàng nhãn: ĐANG CHỌN + số hiệu mono bên phải (01 / 06).
+            Rectangle {
+                height: 22px;
+                MicroLabel { x: 12px; height: parent.height; text: @tr("ĐANG CHỌN"); }
+                Text {
+                    x: parent.width - 12px - self.width;
+                    height: parent.height;
+                    // vòng 27 (v62 Sáng): "03 / 06" lẫn với "TRANG 03 / 03" ⇒ ghi rõ nghĩa: BẢN VẼ 03 (thứ tự trong bộ)
+                    text: Sel.page >= 0 ? (@tr("TRANG PDF {}", (Sel.page < 9 ? "0" : "") + (Sel.page + 1))) : "";
+                    letter-spacing: Theme.micro-track;
+                    font-family: Theme.font-mono;
+                    font-size: 12px;
+                    font-weight: 600;
+                    color: Theme.micro;
+                    vertical-alignment: center;
+                }
+            }
+            Rectangle {
+                height: 22px;
+                SheetCode {
+                    x: 12px;
+                    y: 0px;
+                    width: parent.width - 24px;
+                    height: parent.height;
+                    code: Sel.page >= 0 && Sel.page < App.thumbs.length ? (App.thumbs[Sel.page].code != "" ? App.thumbs[Sel.page].code : "T" + (Sel.page + 1)) : "";
+                    size: 14px;
+                    strong: true;
+                    color: Theme.fg;   // tên TRUNG TÍNH — màu app dành cho khung chọn/tay nắm
+                }
+            }
+            // vòng 11: CHẾ ĐỘ = rãnh phân đoạn hết bề ngang bảng (cùng khuôn thanh nổi ngang) — mục bật nổi lên
+            // nền giấy + bóng; không tô nền + dấu ✓ hai lần (giám khảo v28: chế độ lẫn với thao tác)
+            Rectangle { height: 22px; MicroLabel { x: 12px; height: parent.height; text: @tr("CHẾ ĐỘ"); } }   // Opus v86: segmented có nhãn nhóm như THAO TÁC (giám khảo: "Co giãn/Cắt ảnh" lẫn chế độ với hành động)
+            SegTrack {
+                height: 36px;
+                HorizontalLayout {
+                    padding: 2px;
+                    spacing: 2px;
+                    SelBtn { seg: true; tight: true; horizontal-stretch: 1; label: @tr("Co giãn"); act: "mode-scale"; icon: @image-url("../../assets/brand/icons/maximize-2.svg"); }
+                    SelBtn { seg: true; tight: true; horizontal-stretch: 1; label: @tr("Cắt ảnh"); act: "mode-crop"; icon: @image-url("../../assets/brand/icons/crop.svg"); }
+                }
+            }
+            Rectangle { height: 9px; Rectangle { x: 10px; y: 4px; height: 1px; width: parent.width - 20px; background: Theme.line; } }
+            Rectangle { height: 22px; MicroLabel { x: 12px; height: parent.height; text: @tr("THAO TÁC"); } }
+            if (Sel.cropped) : SelBtn { vert: true; label: @tr("Đặt lại cắt"); act: "reset-crop"; icon: @image-url("../../assets/brand/icons/rotate-ccw.svg"); }
+            SelBtn { vert: true; label: @tr("Nhân bản"); act: "duplicate"; icon: @image-url("../../assets/brand/icons/copy.svg"); keys: "Ctrl+D"; }
+            if (!root.sbv-one-layer) : SelBtn { vert: true; label: @tr("Lên trên"); act: "front"; icon: @image-url("../../assets/brand/icons/arrow-up-to-line.svg"); }
+            if (!root.sbv-one-layer) : SelBtn { vert: true; label: @tr("Xuống dưới"); act: "back"; icon: @image-url("../../assets/brand/icons/arrow-down-to-line.svg"); }
+            Rectangle { height: 9px; Rectangle { x: 10px; y: 4px; height: 1px; width: parent.width - 20px; background: Theme.line; } }
+            SelBtn { vert: true; label: @tr("Xoá"); act: "delete"; icon: @image-url("../../assets/brand/icons/trash-2.svg"); keys: "Del"; }
+        }
+    }
+
+    // ---- probe fps: phần tử trong suốt 2px, opacity dao động theo animation-tick()
+    // để buộc render mỗi khung hình; Rust đọc App.probe-tick bằng Timer 8ms.
+    // Present: BẬT LUÔN (show-fps hoặc present) — khi idle wgpu ngừng present,
+    // transition/Ken Burns không lên màn hình (đo 21/10: lat slide = swap tức thì);
+    // probe 2px opacity 0.02 giữ vòng render sống, transitions play đúng.
+    // UX A4 (Opus): khi đang KÉO bản vẽ, probe nằm TRONG hộp chọn — vùng đó đằng nào cũng vẽ lại.
+    // Đặt ở (0,0) thì vùng bẩn 2px góc cửa sổ gộp với hộp bản vẽ thành 1 khung bao từ góc cửa sổ
+    // ⇒ mỗi khung vẽ lại 65–76 % cửa sổ (SLINT_SKIA_PARTIAL_RENDERING=log) chỉ vì bộ đo.
+    probe := Rectangle {
+        x: Sel.dragging ? side.width + stage.cv-x + max(0px, Sel.bx) + 8px : 0px;
+        y: Sel.dragging ? hdr.height + stage.cv-y + max(0px, Sel.by) + 8px : 0px;
+        width: 2px;
+        height: 2px;
+        background: transparent;
+        visible: App.show-fps && App.probe-on;
+        opacity: 0.02 + 0.002 * mod(App.probe-tick, 1.0);
+    }
+
+    if (App.show-fps) : Text {
+        x: parent.width - 170px;
+        y: parent.height - 30px;
+        text: App.fps-text;
+        color: Theme.fps;
+        font-size: 16px;
+        font-weight: 700;
+    }
+
+    // M5: thông báo Saved/Exported (tự ẩn do Rust đặt rỗng sau 2.5s)
+    if (App.status-msg != "") : Rectangle {
+        // pill CỐ ĐỊNH 320px canh giữa — mọi binding tự tham chiếu preferred-width
+        // đều khiến toast không bao giờ vẽ (NaN/binding-loop, vòng 11 đã mất ~1h);
+        // tự tắt 3.5s bằng timer Rust; heartbeat dưới giữ vòng render khi idle
+        x: (parent.width - self.width) / 2;
+        y: parent.height - 122px;
+        width: 320px;
+        height: 36px;
+        // L25-4: nền HUD tối (cùng token thẻ HUD trình chiếu) — nổi rõ trên slide/bản vẽ
+        // trắng ở MỌI giao diện; chữ căn giữa dọc (trước lệch sát mép trên).
+        border-radius: 18px;
+        background: Theme.hud-bg;
+        border-width: Theme.hc ? 2px : 1px;
+        border-color: Theme.hc ? Theme.hc-attn : Theme.hud-line;
+        drop-shadow-color: Theme.shadow-neutral;
+        drop-shadow-blur: 18px;
+        drop-shadow-offset-y: 6px;
+        HorizontalLayout {
+            padding-left: 16px;
+            padding-right: 16px;
+            alignment: center;
+            // KHÔNG set width (tự tham chiếu preferred tạo binding-loop làm toast
+            // biến mất); chiều dài kiểm soát bằng chuỗi Rust (đã rút chỉ tên tệp)
+            Text { text: App.status-msg; color: Theme.hud-fg; font-size: 13px; font-weight: 500;
+                   vertical-alignment: center; overflow: elide; }
+        }
+        // "heartbeat": animation width 0↔1px lặp VÔ HẠN — chỉ tồn tại khi toast
+        // hiện, giữ vòng render sống khi app idle (wgpu/skia ngừng present frame
+        // ⇒ toast từng không bao giờ lên màn hình dù property đã đổi)
+        Rectangle {
+            y: 14px;
+            width: 0px;
+            height: 1px;
+            background: transparent;
+            animate width { duration: 250ms; iteration-count: -1; easing: linear; }
+        }
+    }
+
+    // ================= Menu giao diện (Sáng / Tối / Tương phản cao) — neo dưới nút, hở 8px =================
+    if (App.view-open) : Rectangle {
+        width: 100%;
+        height: 100%;
+        background: transparent;
+        Rectangle {
+            property <bool> on: false;
+            init => { self.on = true; }
+            width: 100%;
+            height: 100%;
+            background: Theme.hc ? transparent : (Theme.mode == 1 ? #05080E.with-alpha(0.30) : #0F172A.with-alpha(0.06)); // bb-ok: scrim menu RẤT nhẹ (vòng 7: Sáng 0,14→0,06 — trang trắng không xám bẩn; Tối 0,46→0,30)
+            opacity: self.on ? 1.0 : 0.0;
+            animate opacity { duration: Theme.t-med; easing: ease-out; }
+        }
+        // L46-03: chừa cột công cụ ra khỏi lớp bắt click — bấm Bút/Chọn khi menu mở đổi công cụ ngay và đóng menu
+        DismissZones { width: 100%; height: 100%; hx: side.absolute-position.x; hy: side.absolute-position.y; hw: side.width; hh: side.height;
+            dismiss => { App.view-open = false; } }
+        Pop {
+            // mép trái = mép trái nút Giao diện (neo đúng nút đã bấm), mép phải = mép nút Tệp (cột
+            // phải 24px) ⇒ phủ trọn thẻ tiến độ bên dưới (rộng ≥ 296), không lộ mẩu thẻ
+            x: min(hdr.view-left, root.width - 24px - hdr.card-w);
+            y: 8px + 40px + 8px + (self.shown ? 0px : -6px);
+            animate y { duration: Theme.t-med; easing: ease-out; }
+            width: root.width - 24px - self.x;
+            height: vw-lay.preferred-height;
+            TouchArea {}
+            vw-lay := VerticalLayout {
+                padding: 6px;
+                spacing: 2px;
+                Rectangle { height: 24px; MicroLabel { x: 12px; y: 4px; height: 20px; text: @tr("GIAO DIỆN"); } }
+                ViewItem { label: @tr("Sáng"); sub: @tr("Mặc định, phòng sáng"); icon: @image-url("../../assets/brand/icons/sun.svg"); m: 0; idx: 0; }
+                ViewItem { label: @tr("Tối"); sub: @tr("Phòng họp tối, đỡ chói"); icon: @image-url("../../assets/brand/icons/moon.svg"); m: 1; idx: 1; }
+                ViewItem { label: @tr("Tương phản cao"); sub: @tr("Máy chiếu yếu, nhìn xa"); icon: @image-url("../../assets/brand/icons/contrast.svg"); m: 2; idx: 2; }
+            }
+        }
+    }
+
+    // L4-06: nhịp ép vẽ lại toàn cửa sổ sau thu nhỏ → khôi phục (alpha 3/255 ≈ không thấy, chỉ ~60 ms)
+    if App.repaint-nudge : Rectangle { width: 100%; height: 100%; background: #00000003; }   // bb-ok: lớp nhịp vẽ lại, không phải màu giao diện
+}

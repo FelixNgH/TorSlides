@@ -1,0 +1,641 @@
+import { Theme, App, Nav, Drag, ThumbItem, MicroLabel, SheetCode, KeyNav } from "common.slint";
+
+// số bản vẽ KHÁC NHAU đang nằm trên trang hiện hành (tổng pages-used; Slint không có
+// vòng lặp trong biểu thức ⇒ cộng tường minh tới 24 bản vẽ — bộ hồ sơ thật 6–12)
+global UsedSum {
+    public pure function u(i: int) -> int {
+        return App.pages-used.length > i ? (App.pages-used[i] > 0 ? 1 : 0) : 0;
+    }
+    // MỘT nguồn với nhãn tab «Trang N · K bản vẽ» (tab-counts đếm cả bản trùng) — trước đây đếm trang PDF khác nhau, lệch số, trần 24
+    public pure function total() -> int {
+        return App.tab-counts.length > Nav.cur ? App.tab-counts[Nav.cur] : App.cur-count;
+    }
+    // chỉ số bản vẽ ĐẦU TIÊN có trên trang hiện hành (-1 = trang trống)
+    public pure function first() -> int {
+        return UsedSum.u(0) > 0 ? 0 : UsedSum.u(1) > 0 ? 1 : UsedSum.u(2) > 0 ? 2 : UsedSum.u(3) > 0 ? 3 : UsedSum.u(4) > 0 ? 4 : UsedSum.u(5) > 0 ? 5 : UsedSum.u(6) > 0 ? 6 : UsedSum.u(7) > 0 ? 7 : UsedSum.u(8) > 0 ? 8 : UsedSum.u(9) > 0 ? 9 : UsedSum.u(10) > 0 ? 10 : UsedSum.u(11) > 0 ? 11 : UsedSum.u(12) > 0 ? 12 : UsedSum.u(13) > 0 ? 13 : UsedSum.u(14) > 0 ? 14 : UsedSum.u(15) > 0 ? 15 : UsedSum.u(16) > 0 ? 16 : UsedSum.u(17) > 0 ? 17 : UsedSum.u(18) > 0 ? 18 : UsedSum.u(19) > 0 ? 19 : UsedSum.u(20) > 0 ? 20 : UsedSum.u(21) > 0 ? 21 : UsedSum.u(22) > 0 ? 22 : UsedSum.u(23) > 0 ? 23 : -1;
+    }
+}
+
+// Nút Export phụ dạng pill (40px, viền 1px, chữ Theme.c nhường vị trí chính cho Present)
+component ExportBtn inherits Rectangle {
+    height: 40px;
+    min-width: 118px;
+    horizontal-stretch: 0;
+    border-radius: Theme.r-pill;
+    border-width: 1px;
+    border-color: App.export-open ? Theme.c-ring : Theme.line;
+    background: App.export-open ? Theme.c-tint : (ta.has-hover ? Theme.hover : Theme.bg);
+    animate background { duration: Theme.t-fast; }
+
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { App.kn-back = 0; App.export-open = !App.export-open; }
+    }
+    public function take() { tep-kn.focus(); }
+    tep-kn := KeyNav { label: @tr("Tệp"); radius: Theme.r-pill; act => { App.kn-back = 1; App.export-open = !App.export-open; } }
+    btn-row := HorizontalLayout {
+        padding-left: 18px;
+        padding-right: 14px;
+        spacing: 8px;
+        alignment: center;
+        Rectangle {
+            width: 16px;
+            height: parent.height;
+            Image {
+                y: (parent.height - self.height) / 2;
+                source: @image-url("../../assets/brand/icons/folder-open.svg");
+                colorize: Theme.fg;
+                width: 16px;
+                height: 16px;
+            }
+        }
+        btn-text := Text {
+            text: @tr("Tệp");
+            font-size: 13px;
+            font-weight: 500;
+            color: Theme.fg;
+            vertical-alignment: center;
+        }
+        Rectangle {
+            width: 16px;
+            height: parent.height;
+            Image {
+                y: (parent.height - self.height) / 2;
+                source: @image-url("../../assets/brand/icons/chevron-down.svg");
+                colorize: Theme.muted;
+                width: 16px;
+                height: 16px;
+            }
+        }
+    }
+}
+
+// Nút chọn ngôn ngữ VI | EN (pill 2 đoạn): đổi NGAY, Rust lưu lựa chọn
+component LangBtn inherits Rectangle {
+    height: 40px;
+    width: 68px;
+    horizontal-stretch: 0;
+    border-radius: Theme.r-pill;
+    border-width: 1px;
+    border-color: Theme.line;
+    background: Theme.bg;
+    HorizontalLayout {
+        padding: 3px;
+        for code[i] in ["VI", "EN"] : Rectangle {
+            border-radius: Theme.r-pill;
+            background: App.lang == i ? Theme.c-tint : (lta.has-hover ? Theme.hover : transparent);
+            animate background { duration: Theme.t-fast; }
+            lta := TouchArea {
+                mouse-cursor: pointer;
+                clicked => { if (App.lang != i) { App.lang = i; App.lang-changed(i); } }
+            }
+            KeyNav {
+                label: i == 0 ? @tr("Tiếng Việt") : @tr("Tiếng Anh");
+                radius: Theme.r-pill;
+                act => { if (App.lang != i) { App.lang = i; App.lang-changed(i); } }
+            }
+            Text {
+                text: code;
+                font-size: 13px;
+                font-weight: App.lang == i ? 700 : 500;
+                color: App.lang == i ? Theme.c-txt : Theme.muted;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+        }
+    }
+}
+
+// Nút View (mở menu giao diện ở app.slint)
+component ViewBtn inherits Rectangle {
+    height: 40px;
+    min-width: 92px;
+    horizontal-stretch: 0;
+    border-radius: Theme.r-pill;
+    border-width: 1px;
+    border-color: App.view-open ? Theme.c-ring : Theme.line;
+    background: App.view-open ? Theme.c-tint : (vta.has-hover ? Theme.hover : Theme.bg);
+    animate background { duration: Theme.t-fast; }
+
+    property <image> view-icon:
+        Theme.mode == 1 ? @image-url("../../assets/brand/icons/moon.svg")
+        : Theme.mode == 2 ? @image-url("../../assets/brand/icons/contrast.svg")
+        : @image-url("../../assets/brand/icons/sun.svg");
+
+    vta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { App.kn-back = 0; App.view-open = !App.view-open; }
+    }
+    public function take() { gd-kn.focus(); }
+    gd-kn := KeyNav { label: @tr("Giao diện"); radius: Theme.r-pill; act => { App.kn-back = 2; App.view-open = !App.view-open; } }
+    vb-row := HorizontalLayout {
+        padding-left: 16px;
+        padding-right: 14px;
+        spacing: 8px;
+        alignment: center;
+        Rectangle {
+            width: 18px;
+            height: parent.height;
+            Image {
+                y: (parent.height - self.height) / 2;
+                source: root.view-icon;
+                colorize: Theme.fg;
+                width: 18px;
+                height: 18px;
+            }
+        }
+        Text {
+            text: Theme.mode == 1 ? @tr("Giao diện: Tối") : (Theme.mode == 2 ? @tr("Giao diện: Tương phản") : @tr("Giao diện: Sáng"));
+            font-size: 13px;
+            font-weight: 500;
+            color: Theme.fg;
+            vertical-alignment: center;
+        }
+        // cùng khuôn nút mở menu với "Tệp": có chevron
+        Rectangle {
+            width: 16px;
+            height: parent.height;
+            Image {
+                y: (parent.height - self.height) / 2;
+                source: @image-url("../../assets/brand/icons/chevron-down.svg");
+                colorize: Theme.muted;
+                width: 16px;
+                height: 16px;
+            }
+        }
+    }
+}
+
+// Một thumbnail trong dãy trang. Cell cố định 120px; ảnh phóng từ tâm khi hover.
+component Thumb inherits Rectangle {
+    in property <int> index;
+    in property <ThumbItem> data;
+    in property <length> vx;
+    in property <length> base-y;
+
+    width: 120px;
+    height: 82px;
+    property <bool> is-hover: ta.has-hover;
+    // "đang dùng" = trang nằm trên slide hiện hành
+    property <bool> used: App.pages-used.length > index && App.pages-used[index] > 0;
+    property <bool> is-neigh: App.hover-index >= 0 && !is-hover && abs(App.hover-index - index) == 1;
+
+    ta := TouchArea {
+        mouse-cursor: grab;
+        changed has-hover => {
+            App.hover-index = self.has-hover ? index : -1;
+            App.hover-code = self.has-hover ? data.code : "";
+            App.hover-title = self.has-hover ? data.title : "";
+            App.tone-hint(self.has-hover ? index : -1);
+        }
+        moved => {
+            Drag.move-to(
+                vx + 24px + index * 144px + self.mouse-x,
+                base-y + self.mouse-y);
+        }
+        pointer-event(e) => {
+            if (e.kind == PointerEventKind.down) {
+                // vùng bấm = cả góc trên-phải của thẻ (nút phóng to 22px ở x 73..95 + lề chạm)
+                if (self.mouse-x >= 66px && self.mouse-x <= 101px && self.mouse-y <= 36px) {
+                    App.begin-viewer(index);
+                } else {
+                    Drag.begin(index,
+                        vx + 24px + index * 144px + self.mouse-x,
+                        base-y + self.mouse-y,
+                        data.img);
+                }
+            }
+            if (e.kind == PointerEventKind.up) {
+                Drag.end();
+                // L26-3: bấm xong ⇒ thẻ rê đã xong việc — tắt (không treo đè thước khi chuột còn đứng trên ô)
+                if (App.hover-index == index) { root.clear-tip(); }
+            }
+        }
+    }
+    KeyNav { label: @tr("Đặt trang PDF vào slide"); radius: 12px; act => { App.place-page(index, 33.0, 20.0); } }   // phím: Enter đặt bản vẽ vào slide (kéo-thả chỉ có chuột)
+    function clear-tip() {
+        App.hover-index = -1;
+        App.hover-code = "";
+        App.hover-title = "";
+        App.tone-hint(-1);
+    }
+    // L27-2: dải phim dựng lại (mở .pdfsl / thêm bản vẽ) TẠO LẠI ô — ô cũ đang rê không kịp báo
+    // rời chuột ⇒ thẻ "KT-06 · …" treo. Ô mới sinh ra xoá thẻ cũ; rê tiếp sẽ hiện lại đúng ô.
+    init => { if (App.hover-index >= 0) { root.clear-tip(); } }
+
+    Rectangle {
+        width: 100%;
+        height: 100%;
+
+        // my_thuat v12: card mỏng 100x62, nhãn 1 dòng mono
+        property <length> card-w: 100px;
+        property <length> card-h: 62px;
+
+        Rectangle {
+            // mép trái thẻ = mép ô (thẳng hàng logo x=24)
+            x: 0px;
+            y: is-hover ? 0px : 2px;
+            animate y { duration: Theme.t-fast; easing: ease-out; }
+            width: card-w;
+            height: card-h;
+            background: used ? Theme.c-tint : Theme.bg;
+            border-radius: Theme.r-sm;
+            border-width: used ? 2px : (is-hover ? 1.5px : 1px);
+            border-color: used ? Theme.sel-border : (is-hover ? (Theme.mode == 1 ? #FFFFFF.with-alpha(0.66) : Theme.muted) : (Theme.mode == 1 ? #FFFFFF.with-alpha(0.14) : Theme.tick)); // bb-ok: vien thumbnail — rê = trung tính đậm (màu app CHỈ cho đang chọn)
+            animate border-color { duration: Theme.t-fast; }
+            drop-shadow-color: is-hover ? Theme.pop-shadow : transparent;
+            drop-shadow-blur: 14px;
+            drop-shadow-offset-y: 4px;
+
+            // ảnh bo theo thẻ (bo trong = 14 − 3 lề ⇒ 11) — không góc vuông lọt trong khung bo
+            Rectangle {
+                x: 3px;
+                y: 3px;
+                width: parent.width - 6px;
+                height: parent.height - 6px;
+                border-radius: Theme.r-sm - 3px;
+                clip: true;
+                background: white; // bb-ok: nền giấy của ảnh trang PDF
+                Image {
+                    width: parent.width;
+                    height: parent.height;
+                    source: data.img;
+                    image-rendering: smooth;
+                }
+                // ảnh chưa render xong (img rỗng) ⇒ ô giấy tối giản + biểu tượng ảnh thở nhẹ, thay khối trắng trơn
+                if data.img.width == 0 : Rectangle {
+                    background: Theme.panel;
+                    property <float> breath: 0.0;
+                    init => { self.breath = 1.0; }
+                    animate breath { duration: 900ms; easing: ease-in-out; iteration-count: -1; direction: alternate; }
+                    Image {
+                        width: 20px;
+                        height: 20px;
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2;
+                        colorize: Theme.tick-strong;
+                        opacity: 0.35 + 0.5 * parent.breath;
+                        source: @image-url("../../assets/brand/icons/image.svg");
+                    }
+                }
+            }
+        }
+
+        // nhãn mã CĂN GIỮA theo thẻ
+        // vòng 27: nhãn = tên TỆP khi nguồn là thư mục (Z1 L33-1) ⇒ dài, hoa/thường lẫn — IN HOA một giọng mã
+        // mono + CẮT "…" trong ô 120 (khe 24 tới ô kế); tên đủ ở thẻ rê. Trước: tràn dính "…3 4TO 9…" (v60).
+        // vòng 27 (v61): rộng ≤ thẻ + 4 px mỗi bên (104) — nhãn cân dưới ảnh, khe ≥ 40 px tới nhãn kế;
+        // tên dài cắt "…" (tên đủ ở thẻ rê). MỘT luật mã/tên = SheetCode (common.slint).
+        code-t := SheetCode {
+            size: 11px;   // v71: 12 px làm "TO 9 MB LAU 15 BAN HAM" (≈146) bị cắt "…" ở Tối (tiêu chí 4 = 5); 11 px vừa trọn (≈134)
+            width: min(self.preferred-width, 142px);   // khe ≥ 2 tới ô 144 kế (chỉ khi cả hai tên đều dài tối đa)
+            x: (card-w - self.width) / 2;
+            y: 63px;
+            height: 16px;
+            horizontal-alignment: center;
+            code: data.code != "" ? data.code : ("T" + (index + 1));
+            strong: root.used;
+            color: root.used ? Theme.c-txt : (is-hover ? Theme.fg : Theme.fg2);
+        }
+        // vòng 23: BỎ gạch chân dưới mã — "có trên trang này" đã nói bằng viền 2 px + nền tint + mã đậm màu app
+        // (giám khảo v43: báo chọn hai lần, nặng hơn chip trang ở dưới)
+    }
+
+    if (is-hover) : Rectangle {
+        // nút "Xem lớn": chip 20px TRONG ảnh, cách mép 6px — Sáng = kính trắng 92% + viền trung tính
+        // (không chấm đen đặc đè nét vẽ), Tối = kính tối; icon theo chữ
+        // vòng 10: nút 24px (giám khảo: 20px khó thấy/khó bấm), icon 14 — vẫn nằm gọn trong vùng bấm 66..101
+        x: 100px - 6px - 24px;
+        y: 6px;
+        width: 24px;
+        height: 24px;
+        border-radius: 12px;
+        background: Theme.mode == 0 ? #FFFFFF.with-alpha(0.92) : #0F172A.with-alpha(0.78); // bb-ok: kính trên ảnh bản vẽ
+        border-width: 1px;
+        border-color: Theme.mode == 0 ? Theme.tick-strong.with-alpha(0.6) : #FFFFFF.with-alpha(0.18); // bb-ok: viền kính
+        drop-shadow-color: #000000.with-alpha(Theme.mode == 0 ? 0.12 : 0.30); // bb-ok: bóng chip
+        drop-shadow-blur: 4px;
+        drop-shadow-offset-y: 1px;
+        opacity: 0;
+        init => { self.opacity = 1; }
+        animate opacity { duration: 120ms; easing: ease-out; }
+        Image {
+            colorize: Theme.mode == 0 ? Theme.fg : #FFFFFF; // bb-ok: icon theo nền kính
+            width: 14px;
+            height: 14px;
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            source: @image-url("../../assets/brand/icons/maximize-2.svg");
+        }
+    }
+
+}
+
+export component TopBar inherits Rectangle {
+    public function focus-menu-btn(k: int) { if (k == 1) { xb.take(); } else { vb.take(); } }
+    background: Theme.bg;
+
+    out property <length> strip-y: 10px + 40px;
+    out property <length> strip-h: strip.height;
+    out property <length> card-w: 296px;
+    // mép phải nút Giao diện (menu giao diện neo theo): 24 lề + nút Xuất + 8 khe
+    out property <length> view-right: self.width - 24px - xb.width - 8px;
+    out property <length> view-left: self.view-right - vb.width;
+
+    Rectangle {
+        y: parent.height - 1px;
+        height: 1px;
+        background: Theme.line;
+    }
+
+    // số bản vẽ trên slide hiện hành — lấy từ tab-counts (cùng nguồn nhãn tab, luôn đúng sau nav)
+    property <int> on-slide: App.tab-counts.length > Nav.cur ? App.tab-counts[Nav.cur] : App.cur-count;
+    // nguồn = THƯ MỤC hồ sơ khi tên hiển thị không mang đuôi tệp (Rust đặt tên thư mục khi mở folder)
+    property <string> fn-low: App.file-name.to-lowercase();
+    property <bool> src-folder: App.page-count > 0 && !self.fn-low.ends-with(".pdf") && !self.fn-low.ends-with(".pdfsl")
+        && self.fn-low != "no file" && !self.fn-low.starts-with("loading") && !self.fn-low.starts-with("open failed");
+    out property <length> thumb-base-y: 8px + 40px + 8px;
+    in-out property <length> scroll-x: 0px;
+
+    VerticalLayout {
+        padding-top: 8px;
+        Rectangle {
+            height: 40px;
+            HorizontalLayout {
+                padding-left: 24px;
+                padding-right: 24px;
+                spacing: 16px;
+                Rectangle {
+                    horizontal-stretch: 0;
+                    min-width: lay.preferred-width;
+                    lay := HorizontalLayout {
+                        spacing: 8px;
+                        alignment: center;
+                        Image {
+                            source: @image-url("../../assets/brand/logo/slides.svg");
+                            width: 32px;
+                            height: 32px;
+                        }
+                        HorizontalLayout {
+                            spacing: 0px;
+                            alignment: start;
+                            Text {
+                                text: "Tor";
+                                font-family: Theme.font-disp;
+                                font-weight: 700;
+                                font-size: 20px;
+                                color: Theme.fg;
+                                vertical-alignment: center;
+                            }
+                            Text {
+                                text: "Slides";
+                                font-family: Theme.font-disp;
+                                font-weight: 700;
+                                font-size: 20px;
+                                color: Theme.c-txt;
+                                vertical-alignment: center;
+                            }
+                        }
+                    }
+                    TouchArea {
+                        width: 100%;
+                        height: 100%;
+                        mouse-cursor: pointer;
+                        clicked => { App.about-open = true; }
+                    }
+                }
+                // vạch ngăn mảnh giữa logo và thông tin tệp
+                Rectangle { width: 1px; Rectangle { y: 10px; width: 1px; height: parent.height - 20px; background: Theme.line; } }
+                HorizontalLayout {
+                    spacing: 10px;
+                    horizontal-stretch: 0;
+                    // vòng 24: MỘT quy tắc tên nguồn — tệp hiện đủ đuôi (.pdf) + icon tệp; THƯ MỤC hồ sơ (không đuôi)
+                    // = icon thư mục — tên không đuôi không còn đọc như "tệp mất phần mở rộng"
+                    Image {
+                        width: 16px; height: 16px; y: 12px;
+                        source: root.src-folder ? @image-url("../../assets/brand/icons/file-stack.svg") : @image-url("../../assets/brand/icons/file-text.svg");
+                        colorize: Theme.muted;
+                    }
+                    Text {
+                        // CHỈ tên tệp được cắt; phần thông số luôn trọn
+                        text: self.fl.starts-with("loading") ? @tr("Đang mở…") : (self.fl.starts-with("open failed") ? @tr("Không mở được tệp") : (self.fl == "no file" ? @tr("Chưa có tệp") : App.file-name));
+                        property <string> fl: App.file-name.to-lowercase();
+                        font-size: 14px;
+                        font-weight: 600;
+                        color: Theme.fg;
+                        vertical-alignment: center;
+                        width: min(self.preferred-width, 420px, max(80px, root.width - (Theme.mode == 2 ? 942px : 882px)));   // cửa sổ hẹp: tên tệp cắt "…", không đẩy nút Giao diện/Tệp ra mép
+                        overflow: elide;
+                    }
+                    Text {
+                        text: App.file-name.starts-with("open failed") ? "" : @tr("{} trang PDF", App.page-count) + (App.sheet-info != "" ? " · " + App.sheet-info : "");   // vòng 27: chưa có khổ ⇒ không "·" mồ côi
+                        font-family: Theme.font-mono;
+                        font-size: 12px;
+                        font-weight: 500;
+                        color: Theme.fg2;
+                        vertical-alignment: center;
+                    }
+                }
+                Rectangle { horizontal-stretch: 1; }
+                HorizontalLayout {
+                    spacing: 8px;
+                    LangBtn {}
+                    vb := ViewBtn {}
+                    xb := ExportBtn {}
+                }
+            }
+        }
+        strip-row := Rectangle {
+        height: 90px;
+        vertical-stretch: 0;
+        strip := Rectangle {
+            x: 0px;
+            width: parent.width - root.card-w - 24px - 16px;
+            height: 90px;
+            clip: true;
+
+            property <length> content-w: 24px + App.thumbs.length * 144px + 120px + 24px;
+            property <length> min-x: min(0px, self.width - content-w);
+
+            strip-ta := TouchArea {
+                mouse-cursor: default;
+                scroll-event(e) => {
+                    root.scroll-x = max(root.scroll-x + e.delta-y * 2.5, strip.min-x);
+                    root.scroll-x = min(root.scroll-x, 0px);
+                    accept
+                }
+
+                Rectangle {
+                    x: root.scroll-x;
+                    y: 0px;
+                    width: strip.content-w;
+                    height: 100%;
+                    animate x { duration: 90ms; }
+                    HorizontalLayout {
+                        padding-left: 24px;
+                        padding-right: 24px;
+                        padding-top: 8px;
+                        padding-bottom: 8px;
+                        spacing: 24px;
+                        for t[i] in App.thumbs : Thumb {
+                            index: i;
+                            data: t;
+                            vx: root.scroll-x;
+                            base-y: root.thumb-base-y;
+                        }
+
+                        // "+ Thêm trang PDF" — NÚT THẬT (my_thuat: đồng bộ đúng khung
+                        // thumbnail 100×62, viền đứt, nhãn dưới như các thẻ khác)
+                        Rectangle {
+                            width: 120px;
+                            height: 82px;
+                            add-ta := TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => { App.open-pdfs(); }
+                            }
+                            // ô thêm = ĐÚNG khung thẻ (100×62, y 2) — nền trong suốt + viền vạch tóc,
+                            // không khối xám đặc (trông như thumbnail đang tải)
+                            Rectangle {
+                                x: 0px;
+                                y: 2px;
+                                width: 100px;
+                                height: 62px;
+                                border-radius: Theme.r-sm;
+                                border-width: 1px;
+                                border-color: add-ta.has-hover ? Theme.c-ring : Theme.tick-strong.with-alpha(0.7);
+                                background: add-ta.has-hover ? Theme.c-tint : transparent;
+                                animate background, border-color { duration: Theme.t-fast; }
+                                Rectangle {
+                                    x: (parent.width - self.width) / 2;
+                                    y: (parent.height - self.height) / 2;
+                                    width: 28px;
+                                    height: 28px;
+                                    border-radius: 14px;
+                                    background: add-ta.has-hover ? Theme.c : Theme.chip-bg;
+                                    animate background { duration: Theme.t-fast; }
+                                    Image {
+                                        source: @image-url("../../assets/brand/icons/plus.svg");
+                                        colorize: add-ta.has-hover ? Theme.c-on : Theme.fg2;
+                                        width: 16px;
+                                        height: 16px;
+                                        x: (parent.width - self.width) / 2;
+                                        y: (parent.height - self.height) / 2;
+                                    }
+                                }
+                            }
+                            // nhãn hành động = chữ thường Be Vietnam Pro 12/500 (mono IN HOA chỉ dành cho
+                            // MÃ bản vẽ; mono hoa có dấu ở 12 px làm dấu dính nhau) — cùng đường chân y 63
+                            Text {
+                                x: 0px;
+                                y: 63px;   // v67: cùng đường chân với nhãn bản vẽ (SheetCode y 63) — trước lệch 1 px
+                                width: 100px;
+                                height: 16px;
+                                text: @tr("Thêm trang PDF");
+                                // vòng 25: thử mono (cùng giọng mã KT-xx) ⇒ CẢ 2 giám khảo v47 chê "mono cho câu có dấu" ⇒ giữ Be Vietnam Pro
+                                font-size: 12px;   // v67: 11 → 12 — cùng cỡ với nhãn bản vẽ (SheetCode 12)
+                                font-weight: 500;
+                                letter-spacing: 0.2px;
+                                color: add-ta.has-hover ? Theme.c-txt : Theme.fg2;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+                        }
+
+                    }
+                }
+            }
+        }
+        // dải phim tràn: mép phải mờ dần (không cắt cụt thumbnail)
+        if (strip.content-w + root.scroll-x > strip.width + 1px) : Rectangle {
+            x: strip.width - 40px;
+            width: 40px;
+            height: strip.height;
+            background: @linear-gradient(90deg, Theme.bg.with-alpha(0) 0%, Theme.bg 100%);
+        }
+        // thẻ tiến độ — NEO CỘT PHẢI (mép phải trùng nút Tệp, rộng cố định): không trôi theo
+        // số thumbnail. (vòng 7: bỏ vạch ngăn dọc mồ côi bên trái thẻ — thẻ có viền riêng,
+        // dải phim đã mờ dần ở mép phải ⇒ vạch thành nhiễu)
+        Rectangle {
+            x: parent.width - 24px - root.card-w;
+            y: 10px;
+            width: root.card-w;
+            height: 62px;
+            border-radius: Theme.r-sm;
+            border-width: 1px;
+            border-color: Theme.line;
+            background: Theme.panel;
+            // menu Tệp (408px) và menu Giao diện (đúng 296px, trùng mép thẻ) phủ TRỌN thẻ ⇒ thẻ giữ
+            // nguyên dưới lớp menu (bố cục không nhảy, không lộ mẩu chữ cụt)
+            clip: true;
+
+            // --- lớp 1: trạng thái trang. MỘT kiểu số: <NHÃN> 01 / 06 (nhãn trước, 2 chữ số).
+            // Trái = trang (khớp HUD trình chiếu), thanh = tiến độ trang; phải = số bản vẽ khác nhau
+            // đã đặt lên trang này / tổng bộ. Dòng dưới = bản vẽ ĐẦU TIÊN trên trang (mã màu app + tên).
+            property <int> fi: UsedSum.first();
+            VerticalLayout {
+                padding-left: 14px;
+                padding-right: 14px;
+                alignment: center;
+                spacing: 7px;
+                HorizontalLayout {
+                    spacing: 6px;
+                    MicroLabel { text: @tr("TRANG"); }
+                    Text { text: (Nav.cur < 9 ? "0" : "") + (Nav.cur + 1); font-family: Theme.font-mono; font-size: 12px; font-weight: 700; color: Theme.c-txt; vertical-alignment: center; }
+                    Text { text: "/ " + (App.slide-count < 10 ? "0" : "") + App.slide-count; font-family: Theme.font-mono; font-size: 12px; font-weight: 500; color: Theme.micro; vertical-alignment: center; }
+                    Rectangle { horizontal-stretch: 1; }
+                    // vòng 10: MỘT câu đếm "· 1 BẢN VẼ" (số đếm của trang này, không phải thứ tự) —
+                    // bỏ thanh thứ hai (giám khảo: không rõ đo gì)
+                    // vòng 25: trang trống = "0 BẢN VẼ" (MỘT câu đếm, không lặp ý "Chưa có bản vẽ…" ở dòng dưới)
+                    Text { text: (UsedSum.total() < 10 ? "0" : "") + UsedSum.total();   // vòng 27: MỘT luật đệm 2 chữ số (TRANG 01 · ĐÁNH DẤU 00 · 01 BẢN VẼ)
+                         font-family: Theme.font-mono; font-size: 12px; font-weight: 700; color: UsedSum.total() > 0 ? Theme.fg : Theme.micro; vertical-alignment: center; }
+                    MicroLabel { text: @tr("TRANG PDF"); }
+                }
+                // MỘT thanh: đoạn trang (đoạn hiện hành màu app; trang trống ⇒ đoạn rỗng viền mảnh)
+                seg1 := Rectangle {
+                    height: 4px;
+                    property <int> n: max(1, App.slide-count);
+                    property <length> sw: (self.width - (self.n - 1) * 3px) / self.n;
+                    for i in seg1.n : Rectangle {
+                        x: i * (seg1.sw + 3px);
+                        width: seg1.sw;
+                        height: 4px;
+                        border-radius: 2px;
+                        // vòng 25: trang trống ⇒ đoạn hiện hành ĐẶC trung tính (vị trí vẫn đọc được), không đoạn rỗng
+                        // viền mảnh (giám khảo v47: "thanh rỗng trông như phần tử hỏng")
+                        background: i == Nav.cur ? (UsedSum.total() > 0 ? Theme.c : Theme.tick-strong) : (i < Nav.cur ? Theme.tick-strong : Theme.line);
+                        animate background { duration: Theme.t-med; easing: ease-out; }
+                    }
+                }
+                HorizontalLayout {
+                    spacing: 8px;
+                    if (fi >= 0 && fi < App.thumbs.length) : SheetCode {
+                        // vòng 27: mã dài (tên tệp) ⇒ cắt "…"; không tên bản vẽ ⇒ mã chiếm cả dòng (bỏ câu
+                        // "Chưa có tên bản vẽ" cạnh mã — v60 cả 2 giám khảo: "vừa có tên vừa báo chưa có tên")
+                        property <bool> solo: App.thumbs[fi].title == "";
+                        max-width: self.solo ? 268px : 120px;
+                        code: App.thumbs[fi].code != "" ? App.thumbs[fi].code : ("T" + (fi + 1));
+                        size: 13px;
+                        strong: true;
+                        color: Theme.fg; horizontal-stretch: 0;   // vòng 27: mã trung tính (màu app chỉ ở thanh tiến độ)
+                    }
+                    if (fi < 0 || fi >= App.thumbs.length || App.thumbs[fi].title != "") : Text {
+                        text: fi < 0 || fi >= App.thumbs.length ? @tr("Slide này chưa có trang PDF") : App.thumbs[fi].title;
+                        font-size: 13px;
+                        font-weight: 500;   // CÙNG giọng tên bản vẽ ở thẻ rê (13/500)
+                        color: Theme.fg2;
+                        vertical-alignment: center;
+                        overflow: elide;
+                        horizontal-stretch: 1;
+                    }
+                    if (UsedSum.total() > 1) : Text {
+                        text: "+" + (UsedSum.total() - 1);
+                        font-family: Theme.font-mono; font-size: 12px; font-weight: 600;
+                        color: Theme.micro; vertical-alignment: center; horizontal-stretch: 0;
+                    }
+                }
+            }
+
+        }
+        }
+    }
+}

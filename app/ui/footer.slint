@@ -1,0 +1,538 @@
+import { Theme, App, Nav, MicroLabel, KeyNav, DismissZones } from "common.slint";
+
+// Tab slide (pill 40px)
+component TabBtn inherits Rectangle {
+    in property <int> no;
+    in property <int> count;
+    // L25-1: 0 = "Trang N · k bản vẽ", 1 = "Trang N", 2 = "N" (thu gọn khi đông trang)
+    in property <int> mode: 0;
+
+    height: 40px;
+    min-width: 40px;
+    property <bool> sel: Nav.cur == no - 1;
+    property <bool> hov: tab-ta.has-hover;
+    property <int> mk: sel ? App.mark-model.length : (App.tab-marks.length >= no ? App.tab-marks[no - 1] : 0);
+    horizontal-stretch: 0;
+    border-radius: Theme.r-pill;
+    border-width: sel ? 1.5px : (Theme.hc ? 2px : 1px);
+    border-color: sel ? Theme.sel-border : (Theme.hc && hov ? Theme.hc-attn : Theme.line);
+    background: sel ? Theme.sel-bg : (hov ? Theme.hover : Theme.bg);
+    animate background { duration: 150ms; }
+
+    tab-ta := TouchArea {
+        clicked => { Nav.go(no - 1, no - 1 >= Nav.cur ? 1 : -1); }
+        mouse-cursor: pointer;
+    }
+    KeyNav { label: @tr("Trang {}", no); radius: Theme.r-pill; act => { Nav.go(no - 1, no - 1 >= Nav.cur ? 1 : -1); } }
+    lay := HorizontalLayout {
+        padding-left: mode == 2 ? 0px : 14px;
+        padding-right: mode == 2 ? 0px : 14px;
+        spacing: 6px;
+        alignment: center;
+        Text {
+            text: mode == 2 ? ("" + no) : @tr("Trang {}", no);
+            font-weight: 600;
+            font-size: 13px;
+            color: sel ? Theme.sel-fg : Theme.fg;
+            vertical-alignment: center;
+        }
+        // một giọng vi mô: ngăn bằng "·" (U+00B7) như header/thước/bộ chọn khổ
+        if (mode == 0) : Text { text: "·"; font-size: 13px; font-weight: 600; color: sel ? Theme.sel-fg.with-alpha(0.6) : Theme.micro; vertical-alignment: center; }
+        if (mode == 0) : Text {
+            text: count == 0 ? (mk > 0 ? @tr("{} đánh dấu", mk) : @tr("trống")) : (@tr("{} trang PDF", count));
+            font-size: 13px;
+            color: Theme.fg2; // chữ phụ trung tính — màu app chỉ ở nhãn trang đang chọn
+            vertical-alignment: center;
+        }
+    }
+}
+
+// Select tự vẽ; dropdown mở LÊN trên (footer ở đáy cửa sổ).
+component Select inherits Rectangle {
+    in property <[string]> options;
+    in property <int> current;
+    in property <int> popup-id;
+    // hình chữ nhật cột công cụ (toạ độ tuyệt đối): lớp «bấm ra ngoài» chừa lỗ ở đó (L46-03)
+    in property <length> rack-x;
+    in property <length> rack-y;
+    in property <length> rack-w;
+    in property <length> rack-h;
+    in property <image> icon;
+    // vòng 7: lựa chọn là TỪ (Trượt, Thu phóng…) ⇒ Be Vietnam Pro 13; số đo (độ phân giải) giữ mono 12 — mono chỉ cho số
+    in property <bool> words: false;
+    callback selected(int);
+
+    height: 40px;
+    min-width: 100px;
+    horizontal-stretch: 0;
+    // MỘT khuôn nút điều khiển 40px = pill (cùng tab trang, nút Giao diện/Tệp, Trình chiếu)
+    border-radius: Theme.r-pill;
+    border-width: Theme.hc && sta.has-hover ? 2px : 1px;
+    border-color: App.select-open == popup-id ? Theme.c-ring : (Theme.hc && sta.has-hover ? Theme.hc-attn : Theme.line);
+    background: Theme.bg;
+
+    sta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { App.select-open = App.select-open == popup-id ? 0 : popup-id; }
+    }
+    KeyNav { label: root.options[root.current]; radius: Theme.r-pill; act => { App.select-open = App.select-open == popup-id ? 0 : popup-id; } }
+    HorizontalLayout {
+        padding-left: 12px;   // v67: 14/12/8 → 12/10/6 — nhãn vi mô 12 px rộng thêm, trả lại chỗ cho cụm tab (L25-1)
+        padding-right: 10px;
+        spacing: 6px;
+        alignment: center;
+        if (root.icon.width > 0) : Rectangle {
+            width: 16px;
+            height: parent.height;
+            Image {
+                y: (parent.height - self.height) / 2;
+                source: root.icon;
+                colorize: Theme.mode == 2 ? Theme.fg : Theme.mode == 1 ? #E2E8F0 : #334155; // bb-ok: icon tuong phan cao
+                width: 16px;
+                height: 16px;
+            }
+        }
+        lbl := Text {
+            text: options[current];
+            font-family: root.words ? Theme.font-body : Theme.font-mono;
+            font-size: root.words ? 13px : 12px;
+            font-weight: 500;
+            color: Theme.mode == 2 ? Theme.fg : Theme.mode == 1 ? #E2E8F0 : #334155; // bb-ok: chu select tuong phan cao
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        Rectangle { horizontal-stretch: 1; }
+        Rectangle {
+            width: 14px;
+            height: parent.height;
+            Image {
+                y: (parent.height - self.height) / 2;
+                source: @image-url("../../assets/brand/icons/chevron-down.svg");
+                colorize: Theme.muted;
+                width: 14px;
+                height: 14px;
+            }
+        }
+    }
+
+    // bấm RA NGOÀI đóng danh sách (như menu Tệp/Giao diện); lớp phủ nằm DƯỚI danh sách, các nút sau nó trong hàng vẫn bấm trực tiếp được
+    if (App.select-open == popup-id) : DismissZones {
+        x: -5000px; y: -5000px; width: 10000px; height: 10000px;
+        hx: root.rack-x - (root.absolute-position.x - 5000px); hy: root.rack-y - (root.absolute-position.y - 5000px);
+        hw: root.rack-w; hh: root.rack-h;
+        dismiss => { App.select-open = 0; }
+    }
+
+    if (App.select-open == popup-id) : Rectangle {
+        y: -options.length * 36px - 6px;
+        width: max(parent.width, lbl.preferred-width + 64px);   // v82: chừa chỗ chữ đậm + dấu ✓ (trước dính nhau)
+        height: options.length * 36px + 8px;
+        background: Theme.bg;
+        border-radius: Theme.r-sm;
+        border-width: 1px;
+        border-color: Theme.line;
+        drop-shadow-color: Theme.pop-shadow;   // vòng 7: bóng trung tính như mọi bề mặt nổi
+        drop-shadow-blur: 32px;
+        drop-shadow-offset-y: 12px;
+        TouchArea { clicked => { App.select-open = 0; } }
+        VerticalLayout {
+            padding: 4px;
+            alignment: start;
+            for opt[i] in options : Rectangle {
+                height: 36px;
+                border-radius: 10px;
+                background: ota.has-hover ? Theme.hover : (i == current ? Theme.sel-bg : transparent);
+                ota := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => {
+                        App.select-open = 0;
+                        root.selected(i);
+                    }
+                }
+                KeyNav { label: opt; radius: 10px; act => { App.select-open = 0; root.selected(i); } }
+                HorizontalLayout {
+                    padding-left: 10px;
+                    padding-right: 10px;
+                    spacing: 12px;
+                    alignment: start;
+                    Text {
+                        text: opt;
+                        font-family: root.words ? Theme.font-body : Theme.font-mono;
+                        font-size: root.words ? 13px : 12px;
+                        font-weight: i == current ? 600 : 500;
+                        color: i == current ? Theme.sel-fg : Theme.fg;
+                        vertical-alignment: center;
+                    }
+                    Rectangle { horizontal-stretch: 1; }
+                    if (i == current) : Image {
+                        y: (parent.height - self.height) / 2;
+                        width: 14px; height: 14px;
+                        source: @image-url("../../assets/brand/icons/check.svg");
+                        colorize: Theme.sel-fg;
+                    }
+                }
+            }
+        }
+    }
+}
+
+// Danh sách các tab slide dạng pill
+component TabList inherits HorizontalLayout {
+    in property <int> mode: 0;
+    spacing: 8px;
+    alignment: start;
+
+    for count[i] in App.tab-counts : TabBtn {
+        no: i + 1;
+        count: count;
+        mode: root.mode;
+    }
+
+    Rectangle {
+        width: 40px;
+        height: 40px;
+        border-radius: Theme.r-pill;
+        border-width: 1px;
+        border-color: Theme.line;
+        background: nta.has-hover ? Theme.hover : Theme.bg;
+        nta := TouchArea {
+            mouse-cursor: pointer;
+            clicked => { App.add-slide(); }
+            // nút chỉ-icon: thẻ nổi «Thêm trang» (cùng thẻ với cột công cụ), nằm ngay trên nút
+            changed has-hover => {
+                if (self.has-hover) { App.rack-tip = @tr("Thêm trang trình chiếu"); App.rack-tip-x = parent.absolute-position.x; App.rack-tip-y = parent.absolute-position.y - 22px; }
+                else if (App.rack-tip == @tr("Thêm trang trình chiếu")) { App.rack-tip = ""; }
+            }
+        }
+        KeyNav { label: @tr("Thêm trang trình chiếu"); radius: Theme.r-pill; act => { App.add-slide(); } }
+        HorizontalLayout {
+            alignment: center;
+            Image {
+                width: 18px;
+                height: 18px;
+                y: (parent.height - self.height) / 2;
+                source: @image-url("../../assets/brand/icons/plus.svg");
+                colorize: Theme.fg;
+            }
+        }
+    }
+}
+
+export component Footer inherits Rectangle {
+    height: 64px;
+    background: Theme.panel;
+
+    // viền trên 1px của footer
+    Rectangle {
+        y: 0px;
+        height: 1px;
+        background: Theme.line;
+    }
+
+    in property <bool> wide: true;
+    in property <length> rack-x;
+    in property <length> rack-y;
+    in property <length> rack-w;
+    in property <length> rack-h;
+    // cửa sổ hẹp (< 1100): bỏ 2 nhãn nhóm KHỔ / CHUYỂN CẢNH để Trình chiếu không bị cắt (chỉ phụ thuộc root.width)
+    property <bool> compact: root.width < 1100px;
+    // L25-1: mức thu nhãn tab — ước theo bề rộng CÓ SẴN (chỉ phụ thuộc cửa sổ + nhóm phải,
+    // không phụ thuộc tab ⇒ không vòng ràng buộc). Ước bề tab (+khe 8): đủ 148, "Trang N" 88, "N" 48.
+    property <length> tabs-avail: root.width - 48px - 24px - tlbl.preferred-width - right-grp.preferred-width;
+    property <int> tab-n: App.tab-counts.length;
+    // tab đang chọn luôn trong tầm nhìn, kèm ô kế (hoặc nút +). Chỉ cuộn khi đã ở mức 2
+    // (ô cố định 40 + khe 8) ⇒ vị trí tính thẳng từ chỉ số, không đọc hình học tab.
+    property <int> cur-i: Nav.cur;
+    changed cur-i => { root.reveal(); }
+    changed tab-n => { root.reveal(); }
+    // đổi cỡ cửa sổ cũng phải giữ tab đang chọn trong tầm nhìn (S-SOL3-TAB: chọn tab 5 rồi thu cửa sổ ⇒ tab 5 bị cắt)
+    changed tabs-avail => { root.reveal(); }
+    function reveal() {
+        if (tabs.preferred-width <= tabs-flick.width) { tabs-flick.content-x = 0px; return; }
+        tabs-flick.content-x = max(tabs-flick.width - tabs.preferred-width, min(0px, tabs-flick.content-x));
+        if (cur-i * 48px + tabs-flick.content-x < 0px) {
+            tabs-flick.content-x = -cur-i * 48px;
+        } else if ((cur-i + 2) * 48px + tabs-flick.content-x > tabs-flick.width) {
+            tabs-flick.content-x = max(tabs-flick.width - tabs.preferred-width, tabs-flick.width - (cur-i + 2) * 48px);
+        }
+    }
+    // vòng 27 (L34-1): ước bề tab đủ 148 → 154 — thực đo "Trang 1–3 · 1 bản vẽ" 140–145 + khe 8 ⇒ 148–153;
+    // sau khi thêm nhãn KHỔ, 1440×820 + 3 trang ước 484 ≤ 489 nhưng cần thật 496 ⇒ nút "+" bị cắt.
+    // 1920 + 6 trang: 6×154 + 40 = 964 ≤ 969 ⇒ vẫn mức 0 (như cũ).
+    out property <int> tab-mode: tab-n * 154px + 40px <= tabs-avail ? 0
+        : (tab-n * 88px + 40px <= tabs-avail ? 1 : 2);
+
+    HorizontalLayout {
+        width: 100%;
+        height: 100%;
+        padding-left: 24px;
+        padding-right: 24px;
+        padding-top: 12px;
+        padding-bottom: 12px;
+        spacing: 12px;
+        // KHÔNG đặt alignment: TabList né trái, nhóm phải (…Present) né phải
+        // nhờ Rectangle horizontal-stretch: 1 ở giữa — alignment:center sẽ vô hiệu
+        // stretch và gói cả hàng vào giữa (Present không còn "bên phải").
+
+        tlbl := MicroLabel { height: 40px; text: @tr("TRANG"); }
+
+        // L25-1: cụm tab nằm trong vùng CO GIÃN (min-width 0) — đông trang thì thu nhãn,
+        // vẫn thiếu thì cuộn ngang (lăn chuột); nhóm phải + Trình chiếu luôn neo phải.
+        tabs-flick := Flickable {
+            horizontal-stretch: 1;
+            min-width: 0px;
+            height: 40px;
+            content-height: 40px;
+            content-width: max(self.width, tabs.preferred-width);
+            interactive: false;
+            // nền nhận lăn chuột (các tab không nhận ⇒ sự kiện rơi xuống đây)
+            TouchArea {
+                width: tabs-flick.content-width;
+                height: 40px;
+                scroll-event(e) => {
+                    if (tabs-flick.content-width <= tabs-flick.width) { return reject; }
+                    tabs-flick.content-x = max(tabs-flick.width - tabs-flick.content-width,
+                        min(0px, tabs-flick.content-x - (abs(e.delta-y) > abs(e.delta-x) ? e.delta-y : e.delta-x)));
+                    accept
+                }
+            }
+            tabs := TabList {
+                height: 40px;
+                width: max(tabs-flick.width, self.preferred-width);
+                mode: root.tab-mode;
+            }
+        }
+
+        right-grp := HorizontalLayout {
+        horizontal-stretch: 0;
+        spacing: 12px;
+        // vòng 26: nhãn nhóm KHỔ — mỗi nhóm thiết lập bên phải có nhãn mono cùng nhịp (TRANG · KHỔ · CHUYỂN CẢNH)
+        if (!root.compact) : Rectangle {
+            width: kl.preferred-width + 4px;
+            height: 40px;
+            kl := MicroLabel { x: 4px; height: 40px; text: @tr("KHỔ"); }
+        }
+        // Resolution Select có icon tích hợp bên trong chip
+        Select {
+            rack-x: root.rack-x; rack-y: root.rack-y; rack-w: root.rack-w; rack-h: root.rack-h;
+            popup-id: 2;
+            width: 214px;   // v71 (224→214 ở v73 để giữ "1920 + 6 trang" ở mức tab đủ): nhãn "1920 × 1080 · 16:9" phải đọc TRỌN (v70 cả 2 giám khảo: cắt "· 16…" ở mọi màn); trả chỗ nhờ bớt khe/chip bên cạnh
+            icon: @image-url("../../assets/brand/icons/rectangle-horizontal.svg");   // v67: khung tỉ lệ (tv.svg đọc như lịch ở 16 px)
+            options: ["1920 × 1080 · 16:9", "3840 × 2160 · 4K", "1280 × 720 · 16:9", "1024 × 768 · 4:3", "4961 × 3508 · A3",
+                self.current != 5 ? @tr("Tự chọn…") : @tr("{} × {} · tuỳ", App.res-w, App.res-h)];   // chọn xong vẫn thấy số đã đặt
+            current: (App.res-w == 3840 && App.res-h == 2160) ? 1
+                : (App.res-w == 1280 && App.res-h == 720) ? 2
+                : (App.res-w == 1024 && App.res-h == 768) ? 3
+                : (App.res-w == 4961 && App.res-h == 3508) ? 4
+                : (App.res-w == 1920 && App.res-h == 1080) ? 0 : 5;
+            selected(i) => {
+                if (i == 0) { App.res-w = 1920; App.res-h = 1080; App.res-changed(1920, 1080); }
+                else if (i == 1) { App.res-w = 3840; App.res-h = 2160; App.res-changed(3840, 2160); }
+                else if (i == 2) { App.res-w = 1280; App.res-h = 720; App.res-changed(1280, 720); }
+                else if (i == 3) { App.res-w = 1024; App.res-h = 768; App.res-changed(1024, 768); }
+                else if (i == 4) { App.res-w = 4961; App.res-h = 3508; App.res-changed(4961, 3508); }
+                else { App.custom-res-open = true; }
+            }
+        }
+
+        // vòng 24: nhãn nhóm CHUYỂN CẢNH (cùng giọng nhãn "TRANG" bên trái) cho cặp Trượt + Lia máy —
+        // hai chip này là thiết lập trình chiếu, không phải trang trí; cách cụm kích thước 16 (12 + 4)
+        if (!root.compact) : Rectangle {
+            width: ccl.preferred-width + 4px;
+            height: 40px;
+            ccl := MicroLabel { x: 4px; height: 40px; text: @tr("CHUYỂN CẢNH"); }
+        }
+
+        // Transition Select có icon tích hợp bên trong chip
+        Select {
+            rack-x: root.rack-x; rack-y: root.rack-y; rack-w: root.rack-w; rack-h: root.rack-h;
+            popup-id: 1;
+            words: true;
+            width: 138px;
+            icon: @image-url("../../assets/brand/icons/film.svg");
+            options: [@tr("Trượt"), @tr("Thu phóng"), @tr("Mờ dần"), @tr("Khối 3D")];
+            current: App.transition == "zoom" ? 1
+                : App.transition == "fade" ? 2
+                : App.transition == "cube" ? 3 : 0;
+            selected(i) => {
+                if (i == 0) { App.transition = "slide"; }
+                else if (i == 1) { App.transition = "zoom"; }
+                else if (i == 2) { App.transition = "fade"; }
+                else { App.transition = "cube"; }
+            }
+        }
+
+        // Chip Ken Burns dạng pill (stretch 0 — không giãn khi footer rộng)
+        Rectangle {
+            horizontal-stretch: 0;
+            height: 40px;
+            width: 134px;   // v73: 142 → 134 (nhường chỗ cho ô KHỔ đọc trọn)
+            border-radius: Theme.r-pill;
+            border-width: 1px;
+            border-color: App.ken-burns ? Theme.sel-border : (kb-ta.has-hover ? Theme.muted : Theme.line);   // v76: rê = trung tính (màu app CHỈ cho đang bật)
+            background: App.ken-burns ? Theme.sel-bg : (kb-ta.has-hover ? Theme.hover : Theme.bg);
+            kb-ta := TouchArea {
+                mouse-cursor: pointer;
+                clicked => { App.ken-burns = !App.ken-burns; }
+            }
+            KeyNav { label: @tr("Lia máy Ken Burns"); radius: Theme.r-pill; act => { App.ken-burns = !App.ken-burns; } }
+            // v67: thẻ giải thích (giám khảo: "Lia máy tắt, không ghi chú — không biết làm gì"). Kính tối cùng HUD,
+            // hiện dần 140ms khi rê; nằm trên chip, căn mép phải chip.
+            Rectangle {
+                x: (parent.width - self.width) / 2;   // v76: CĂN TÂM chip (cột phải neo 24 + Trình chiếu 152 ⇒ không tràn mép phải ở mọi cỡ cửa sổ)
+                y: -self.height - 12px;
+                width: max(268px, 28px + max(kb-t1.preferred-width, kb-t2.preferred-width));  // chữ không bị cắt ở VI/EN
+                height: 56px;
+                border-radius: Theme.r-sm;
+                background: Theme.hud-bg;
+                border-width: 1px;
+                border-color: Theme.hud-line;
+                drop-shadow-color: Theme.pop-shadow;
+                drop-shadow-blur: 18px;
+                drop-shadow-offset-y: 6px;
+                visible: self.opacity > 0.01;
+                opacity: kb-ta.has-hover ? 1.0 : 0.0;
+                animate opacity { duration: Theme.t-fast; easing: ease-out; }
+                VerticalLayout {
+                    padding-left: 14px; padding-right: 14px; padding-top: 8px; padding-bottom: 8px;
+                    spacing: 1px;
+                    kb-t1 := Text { text: @tr("Lia máy · hiệu ứng Ken Burns"); font-size: 13px; font-weight: 700; color: Theme.hud-fg; }
+                    kb-t2 := Text { text: @tr("Khi chiếu, trang PDF trôi và phóng nhẹ."); font-size: 13px; color: Theme.hud-dim; }
+                }
+                // mũi chỉ xuống chip (ô vuông xoay 45°, cùng nền kính)
+                Rectangle {
+                    x: parent.width / 2 - 5px;
+                    y: parent.height - 5px;
+                    width: 10px; height: 10px;
+                    background: Theme.hud-bg;
+                    transform-rotation: 45deg;
+                }
+            }
+            HorizontalLayout {
+                padding-left: 14px;
+                padding-right: 12px;
+                spacing: 8px;
+                alignment: center;
+                Rectangle {
+                    width: 16px;
+                    height: parent.height;
+                    Image {
+                        y: (parent.height - self.height) / 2;
+                        source: @image-url("../../assets/brand/icons/clapperboard.svg");
+                        colorize: App.ken-burns ? Theme.sel-fg : (Theme.mode == 2 ? Theme.fg : Theme.mode == 1 ? #E2E8F0 : #334155); // bb-ok: icon kb tuong phan cao
+                        width: 16px;
+                        height: 16px;
+                    }
+                }
+                kb-text := Text {
+                    text: @tr("Lia máy");
+                    font-weight: 500;
+                    color: App.ken-burns ? Theme.sel-fg : (Theme.mode == 2 ? Theme.fg : Theme.mode == 1 ? #E2E8F0 : #334155); // bb-ok: chu kb tuong phan cao
+                    font-size: 13px;
+                    vertical-alignment: center;
+                }
+                Rectangle { horizontal-stretch: 1; }
+                // công tắc gạt 28×16: rõ là BẬT/TẮT (không phải nút thường)
+                Rectangle {
+                    width: 28px;
+                    height: parent.height;
+                    Rectangle {
+                        y: (parent.height - 16px) / 2;
+                        width: 28px;
+                        height: 16px;
+                        border-radius: 8px;
+                        // L26-4: HC — TẮT = rãnh rỗng viền trắng + núm trắng nhỏ bên trái; BẬT = rãnh cyan đặc + núm đen
+                        // (trước: TẮT nền cyan đặc trông như đang bật)
+                        background: App.ken-burns ? (Theme.hc ? Theme.c-txt : Theme.c) : (Theme.hc ? transparent : Theme.tick);
+                        border-width: Theme.hc && !App.ken-burns ? 1.5px : 0px;
+                        border-color: Theme.fg;
+                        animate background { duration: Theme.t-fast; }
+                        Rectangle {
+                            property <length> kd: Theme.hc && !App.ken-burns ? 8px : 12px;
+                            x: App.ken-burns ? 14px : (Theme.hc ? 4px : 2px);
+                            animate x { duration: Theme.t-fast; easing: ease-out; }
+                            y: (16px - self.kd) / 2;
+                            width: self.kd;
+                            height: self.kd;
+                            border-radius: self.kd / 2;
+                            background: Theme.hc ? (App.ken-burns ? #000000 : Theme.fg) : #FFFFFF; // bb-ok: núm công tắc
+                            drop-shadow-color: #0F172A.with-alpha(0.25); // bb-ok: bóng núm
+                            drop-shadow-blur: 2px;
+                            drop-shadow-offset-y: 1px;
+                        }
+                    }
+                }
+            }
+        }
+
+        // vòng 24: số đo "Tỉ lệ xem" (chỉ đọc) RỜI thanh điều khiển — cả hàng chỉ còn chip bấm được;
+        // tỉ lệ hiện ở Ô GÓC hai thước (stage.slint), đúng chỗ của một số đo khung nhìn
+
+        // Khoảng cách an toàn 12px trước nút hành động chính
+        Rectangle { width: 12px; }
+
+        // Nút Trình chiếu chính dạng Pill (stretch 0)
+        // Opus v76: bộ TRỐNG (1 trang, 0 bản vẽ) ⇒ nút lặng (nền giấy + viền) để MỘT nút chính duy nhất là
+        // "Đặt bản vẽ đầu tiên" (giám khảo s0 ×3); có nội dung ⇒ nút chính có chiều sâu (gradient dọc + vạch sáng 1 px trên).
+        pbtn := Rectangle {
+            property <int> on-slide: App.tab-counts.length > Nav.cur ? App.tab-counts[Nav.cur] : App.cur-count; // cur-count chỉ cập nhật khi chuyển slide ⇒ nút kẹt "lặng" sau khi đặt bản vẽ (SOL7)
+            property <bool> quiet: self.on-slide == 0 && App.tab-counts.length <= 1 && !Theme.hc;
+            horizontal-stretch: 0;
+            height: 40px;
+            min-width: 140px;
+            border-radius: Theme.r-pill;
+            border-width: Theme.hc ? 2px : (self.quiet ? 1px : 0px);
+            border-color: Theme.hc ? Theme.c-txt : Theme.line;
+            background: Theme.hc ? Theme.bg : (self.quiet ? Theme.bg : @linear-gradient(180deg, Theme.c-btn-hi 0%, Theme.c-btn 100%));
+            drop-shadow-color: self.quiet ? transparent : Theme.shadow;
+            drop-shadow-blur: 18px;
+            drop-shadow-offset-y: 4px;
+            animate border-width { duration: Theme.t-med; }
+            // vạch sáng 1 px mép trên (ánh sáng từ trên xuống) — chỉ khi nút chính đặc
+            if (!pbtn.quiet && !Theme.hc) : Rectangle {
+                x: 14px; y: 1px; width: parent.width - 28px; height: 1px;
+                background: #FFFFFF.with-alpha(0.28); // bb-ok: highlight mép trên nút chính
+            }
+            present-ta := TouchArea {
+                clicked => { App.set-present(true); }
+                mouse-cursor: pointer;
+            }
+            KeyNav { label: @tr("Trình chiếu"); radius: Theme.r-pill; act => { App.set-present(true); } }
+            present-row := HorizontalLayout {
+                padding-left: 20px;
+                padding-right: 20px;
+                spacing: 8px;
+                alignment: center;
+                Rectangle {
+                    width: 18px;
+                    height: parent.height;
+                    Image {
+                        y: (parent.height - self.height) / 2;
+                        source: @image-url("../../assets/brand/icons/monitor-play.svg");
+                        colorize: Theme.hc ? Theme.c-txt : (pbtn.quiet ? Theme.fg : Theme.c-on);
+                        width: 18px;
+                        height: 18px;
+                    }
+                }
+                present-text := Text {
+                    text: @tr("Trình chiếu");
+                    color: Theme.hc ? Theme.c-txt : (pbtn.quiet ? Theme.fg : Theme.c-on);
+                    font-size: 14px;
+                    font-weight: 700;
+                    vertical-alignment: center;
+                }
+            }
+        }
+    }
+    }
+
+    // L25-1: dải mờ mép cụm tab khi còn tab bị che (báo cuộn được, không cắt cứng)
+    if (tabs-flick.content-x < -0.5px) : Rectangle {
+        x: tabs-flick.x; y: tabs-flick.y; width: 32px; height: 40px;
+        background: @linear-gradient(90deg, Theme.panel 0%, Theme.panel.with-alpha(0) 100%);
+    }
+    if (tabs-flick.content-x > tabs-flick.width - tabs-flick.content-width + 0.5px) : Rectangle {
+        x: tabs-flick.x + tabs-flick.width - 32px; y: tabs-flick.y; width: 32px; height: 40px;
+        background: @linear-gradient(90deg, Theme.panel.with-alpha(0) 0%, Theme.panel 100%);
+    }
+}

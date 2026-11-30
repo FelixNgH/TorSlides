@@ -1,0 +1,101 @@
+// Nguon: E:/ci/brand/tokens.css (data-bb-app="tor"). Khong sua tay mau o tep khac.
+
+export global Theme {
+    in-out property <int> mode: 0;            // 0 Sang (mac dinh) | 1 Toi | 2 Tuong phan cao
+    out property <bool> hc: mode == 2;
+
+    // --- token (khop E:/ci/brand/tokens.css, data-bb-app="tor") ---
+    out property <color> bg: mode == 1 ? #161A23 : mode == 2 ? #000000 : #FFFFFF;
+    out property <color> panel: mode == 1 ? #1D222D : mode == 2 ? #000000 : #F4F6FA;
+    out property <color> fg: mode == 1 ? #E6EAF2 : mode == 2 ? #FFFFFF : #1B2433;
+    out property <color> muted: mode == 1 ? #A3ADBF : mode == 2 ? #D6D6DD : #667085;
+    out property <color> line: mode == 1 ? #2B3341 : mode == 2 ? #6FC3DF : #E3E7EF;
+    out property <color> canvas: mode == 1 ? #0B1220 : mode == 2 ? #000000 : #EEF1F6;
+    out property <color> hover: mode == 1 ? #252B38 : mode == 2 ? #000000 : #EEF1F6;
+    out property <color> c: #1F5FAF;
+    out property <color> c-btn: mode == 1 ? #1F5FAF : mode == 2 ? #000000 : #1F5FAF;
+    // Opus v76: đỉnh gradient nút chính (sáng hơn c-btn ~6%)
+    out property <color> c-btn-hi: mode == 1 ? #2A6BBE : mode == 2 ? #000000 : #2A6BBE;
+    out property <color> c-on: #FFFFFF;
+    out property <color> c-txt: mode == 1 ? #84B0F0 : mode == 2 ? #1AEBFF : #1F5FAF;
+    out property <color> c-tint: mode == 1 ? #182b45 : mode == 2 ? transparent : #e2eaf5;
+    out property <color> c-ring: mode == 1 ? #6FA0E6 : mode == 2 ? #F38518 : #1F5FAF;
+    out property <color> hc-attn: #F38518;
+    out property <color> danger: mode == 1 ? #F97066 : mode == 2 ? #F38518 : #B42318;
+    out property <color> scrim: mode == 2 ? #000000.with-alpha(0.8) : mode == 1 ? #05080E.with-alpha(0.80) : #0F172A.with-alpha(0.62);
+    out property <color> present-bg: #0B0F17;   // lề letterbox trung tính tối (không đen tuyền như lỗi tỉ lệ)
+    out property <color> shadow: hc ? transparent : c.with-alpha(0.35);
+    out property <color> paper-shadow: hc ? transparent : (mode == 1 ? #000000.with-alpha(0.55) : #0F1E3C.with-alpha(0.14));
+    out property <color> shadow-neutral: hc ? transparent : (mode == 1 ? #000000 : #1B2433).with-alpha(0.18);
+
+    // Tokens cho trang thai chon va tuong phan toi uu theo gop y my thuat
+    out property <color> sel-bg: mode == 1 ? #1F5FAF.with-alpha(0.24) : mode == 2 ? transparent : #e2eaf5;
+    out property <color> sel-border: mode == 1 ? #5B8FD6 : mode == 2 ? #1AEBFF : #1F5FAF;
+    out property <color> sel-fg: mode == 1 ? #FFFFFF : mode == 2 ? #1AEBFF : #1F5FAF;
+    out property <color> swatch-border: mode == 1 ? #FFFFFF.with-alpha(0.50) : mode == 2 ? #FFFFFF : #000000.with-alpha(0.20);
+    out property <color> dropzone-bg: mode == 1 ? #1A2130.with-alpha(0.6) : mode == 2 ? #000000 : #F4F7FC;
+    out property <color> slide-border: mode == 1 ? #FFFFFF.with-alpha(0.16) : mode == 2 ? #FFFFFF : #0F172A.with-alpha(0.08);
+    out property <color> slide-shadow: mode == 1 ? #000000.with-alpha(0.80) : shadow;
+    out property <color> paper-bg: mode == 1 ? #F4F6FA : #FFFFFF;
+    out property <color> ruler-bg: mode == 1 ? #1A2233 : #F1F4F9;
+
+    // --- Opus đánh bóng (vòng 1): token chữ phụ + nhãn vi mô MỘT giọng ---
+    // fg2 = chữ phụ đọc được (≥ 4.5:1 trên bg/panel ở cả 2 chế độ)
+    out property <color> fg2: mode == 1 ? #C3CAD4 : mode == 2 ? #FFFFFF : #475467;
+    // micro = nhãn vi mô mono VIẾT HOA (nhãn nhóm, đơn vị, chú thích HUD)
+    out property <color> micro: mode == 1 ? #A8B4C6 : mode == 2 ? #D6D6DD : #5B6573;
+    out property <length> micro-size: 12px;   // Opus v67: 11 → 12 (giám khảo: nhãn vi mô < 12 px khó đọc)
+    out property <length> micro-track: 0.8px;
+    // vạch thước / kẻ mảnh mạnh hơn line
+    out property <color> tick: mode == 1 ? #3A4456 : mode == 2 ? #6FC3DF : #C5CCD8;
+    out property <color> tick-strong: mode == 1 ? #64748B : mode == 2 ? #FFFFFF : #98A2B3;
+    // tay nắm chọn: một kiểu duy nhất (nền giấy, viền màu app)
+    out property <color> handle-bg: #FFFFFF;
+    out property <color> handle-line: mode == 2 ? #1AEBFF : #1F5FAF;
+    // nền nhập liệu / chip phụ
+    out property <color> field: mode == 1 ? #141821 : mode == 2 ? #000000 : #FFFFFF;
+    // bóng nổi trung tính cho thẻ/menu (không nhuộm màu app)
+    out property <color> pop-shadow: hc ? transparent : (mode == 1 ? #000000.with-alpha(0.60) : #0F1E3C.with-alpha(0.18));
+    // lưới chấm của mặt bàn (khoảng trống có cấu trúc quanh slide)
+    out property <color> grid-dot: mode == 1 ? #FFFFFF.with-alpha(0.07) : mode == 2 ? transparent : #1B2433.with-alpha(0.10);
+    // HUD trình chiếu: kính tối cố định (nền chiếu luôn đen, không theo Sáng/Tối)
+    out property <color> hud-bg: hc ? #000000 : #10141C.with-alpha(0.82);  // HC: đặc, chữ phía sau không lọt qua tooltip
+    out property <color> hud-fg: #F4F6FA;
+    out property <color> hud-dim: hc ? #D5DCE8 : #A3ADBF;
+    out property <color> hud-line: hc ? #FFFFFF : #FFFFFF.with-alpha(0.12);
+    // chip trung tính (thông tin, không phải hành động)
+    out property <color> chip-bg: mode == 1 ? #FFFFFF.with-alpha(0.08) : mode == 2 ? #000000 : #EEF1F6;
+    // trạng thái tắt: chữ muted đọc được (≥ 4.5:1), không viền, không nền
+    // (vòng 5: nâng tương phản — Tối #8C96A9 ≈ 4,6:1 trên #161A23, Sáng #7A8494 ≈ 3,9:1 trên #FFF)
+    // nhãn + icon mục TẮT (lùi rõ). Chữ LÝ DO tắt cạnh đó dùng off-why (≥ 4,5:1 — đọc được)
+    out property <color> off-fg: mode == 1 ? #8C96A9 : mode == 2 ? #A0A0AC : #7A8494;
+    out property <color> off-why: mode == 1 ? #A3ADBF : mode == 2 ? #FFFFFF : #5B6573;
+    // vòng 26: nhãn mục TẮT trong bảng dọc = MÀU đặc (không opacity) — Sáng #6B7483 ≈ 4,7:1 trên #FFF,
+    // Tối #8E98AA ≈ 5,5:1 trên #1D222D (v55: mờ 0,4 ≈ 3:1 bị chê dưới ngưỡng)
+    out property <color> off-txt: mode == 1 ? #8E98AA : mode == 2 ? #A0A0AC : #6B7483;
+    // bề dày thước kỹ thuật: MỘT token cho thước ngang + dọc (ô góc vuông 24×24)
+    out property <length> ruler: 24px;
+    out property <duration> t-fast: 140ms;
+    out property <duration> t-med: 220ms;
+
+    out property <length> r: 20px;
+    out property <length> r-sm: 14px;
+    out property <length> r-pill: 999px;
+
+    out property <string> font-disp: "Baloo 2";
+    out property <string> font-body: "Be Vietnam Pro";
+    out property <string> font-mono: "Noto Sans Mono";   // đủ dấu tiếng Việt (DejaVu Mono thiếu Ế/Ố/Ả… ⇒ vỡ dấu)
+
+    // Alias de ma cu van bien dich (GIU, chi dung tam; code moi KHONG dung ten cu)
+    out property <color> bg2: canvas;
+    out property <color> surface: bg;
+    out property <color> surface-2: hover;
+    out property <color> surface-3: hover;
+    out property <color> border: line;
+    out property <color> text: fg;
+    out property <color> text-dim: muted;
+    out property <color> text-faint: muted;
+    out property <color> accent: c;
+    out property <color> accent-soft: c-tint;
+    out property <color> fps: c-txt;
+}

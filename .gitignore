@@ -1,0 +1,8 @@
+/target
+vendor/pdfium/*.tgz
+vendor/pdfium/extracted/
+_watch/
+*.log
+
+# autosave nháp của app (nội dung biến đổi liên tục, không phải bằng chứng)
+*.pdfsl.autosave
