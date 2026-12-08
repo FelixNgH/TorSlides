@@ -1,8 +1,8 @@
 <p align="center"><img src="docs/logo.png" alt="TorSlides" width="120"></p>
 <h1 align="center">TorSlides</h1>
 <p align="center">
-  <a href="https://github.com/FelixNgH/TorSlides/releases/latest"><img src="https://img.shields.io/github/v/release/FelixNgH/TorSlides" alt="Release"></a>
-  <a href="https://github.com/FelixNgH/TorSlides/releases"><img src="https://img.shields.io/github/downloads/FelixNgH/TorSlides/total" alt="Downloads"></a>
+  <a href="https://github.com/FelixNgH/TorSlides/releases/latest"><img src="https://raw.githubusercontent.com/FelixNgH/TorSlides/badges/release.svg" alt="Release"></a>
+  <a href="https://github.com/FelixNgH/TorSlides/releases"><img src="https://raw.githubusercontent.com/FelixNgH/TorSlides/badges/downloads.svg" alt="Downloads"></a>
   <img src="https://img.shields.io/badge/platform-Windows-blue" alt="Platform">
   <a href="https://discord.gg/GMQYM59rAt"><img src="https://img.shields.io/badge/Discord-join-5865F2" alt="Discord"></a>
 </p>
